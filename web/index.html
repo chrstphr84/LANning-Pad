@@ -12,12 +12,14 @@
 <textarea id="t" autofocus spellcheck="false" placeholder="Type or paste here..."></textarea>
 <script>
 const t = document.getElementById('t');
+// location.origin never contains user:pass, which fetch() rejects on pages opened via http://:pw@host.
+const api = location.origin + '/text';
 let v = -1, dirty = false, timer;
 
 t.oninput = () => { dirty = true; clearTimeout(timer); timer = setTimeout(push, 300); };
 
 async function push() {
-  const r = await fetch('/text', { method: 'POST', body: t.value });
+  const r = await fetch(api, { method: 'POST', body: t.value });
   v = (await r.json()).v;
   dirty = false;
 }
@@ -25,7 +27,7 @@ async function push() {
 async function pull() {
   if (dirty) return;
   try {
-    const d = await (await fetch('/text')).json();
+    const d = await (await fetch(api)).json();
     // Re-check: the user may have started typing while the request was in flight.
     if (!dirty && d.v !== v) {
       const s = t.selectionStart, e = t.selectionEnd;

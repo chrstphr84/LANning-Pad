@@ -9,12 +9,28 @@ lanpad                 # serves on port 8001, all interfaces
 lanpad -port 9000
 lanpad -file ~/notes/pad.txt
 lanpad -bind 127.0.0.1 # this machine only
+lanpad -password 'correct horse'
+LANPAD_PASSWORD='correct horse' lanpad
 lanpad -version
 ```
 
 On first launch, macOS asks whether to allow incoming connections. Click **Allow**.
 
-There is no authentication. Anyone on the network can read and edit the pad.
+## Password
+
+Without a password, anyone on the network can read and edit the pad. With `-password` (or the `LANPAD_PASSWORD` environment variable), browsers show a sign-in prompt. Leave the username blank or type anything, and enter the password. The browser remembers it until it quits.
+
+Prefer the environment variable: a `-password` flag is visible to other users of the same machine through `ps`.
+
+The connection is plain HTTP, so the password and the pad's text travel unencrypted. That's fine on a home or lab network you trust, but not on shared or public Wi-Fi.
+
+## Versioning
+
+The current version is in `VERSION`, and changes are recorded in `CHANGELOG.md`. To release:
+
+1. Move the `[Unreleased]` changelog entries under a new version heading and update the compare links at the bottom.
+2. Update `VERSION` to match.
+3. Commit, then tag and push: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
 
 ## Build
 

@@ -1,5 +1,5 @@
-VERSION ?= 0.1.0
-LDFLAGS := -s -w -X main.version=$(VERSION)
+# The version lives in the VERSION file, which main.go embeds.
+LDFLAGS := -s -w
 GOBUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
 PREFIX  ?= /usr/local
 

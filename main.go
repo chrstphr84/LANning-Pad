@@ -2,6 +2,8 @@
 package main
 
 import (
+	"crypto/sha256"
+	"crypto/subtle"
 	_ "embed"
 	"encoding/json"
 	"flag"
@@ -12,11 +14,14 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"strings"
 	"sync"
 	"time"
 )
 
-var version = "dev" // set at build time via -ldflags "-X main.version=..."
+//go:embed VERSION
+var versionFile string
+var version = strings.TrimSpace(versionFile)
 
 //go:embed web/index.html
 var page []byte
@@ -80,6 +85,23 @@ func handlePage(w http.ResponseWriter, r *http.Request) {
 	w.Write(page)
 }
 
+// requirePassword wraps h in HTTP Basic Auth. The username is ignored.
+// Browsers resend the credentials automatically for the page's own fetch() calls.
+func requirePassword(password string, h http.Handler) http.Handler {
+	// Comparing fixed-length hashes keeps the comparison constant-time regardless of input length.
+	want := sha256.Sum256([]byte(password))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, got, ok := r.BasicAuth()
+		gotSum := sha256.Sum256([]byte(got))
+		if !ok || subtle.ConstantTimeCompare(gotSum[:], want[:]) != 1 {
+			w.Header().Set("WWW-Authenticate", `Basic realm="LANning Pad", charset="UTF-8"`)
+			http.Error(w, "password required", http.StatusUnauthorized)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}
+
 func lanAddrs() []string {
 	var out []string
 	addrs, err := net.InterfaceAddrs()
@@ -101,6 +123,8 @@ func main() {
 	port := flag.Int("port", 8001, "port to listen on")
 	bind := flag.String("bind", "0.0.0.0", "address to listen on (127.0.0.1 = this machine only)")
 	file := flag.String("file", filepath.Join(home, ".lanpad.txt"), "file the pad is saved to")
+	password := flag.String("password", os.Getenv("LANPAD_PASSWORD"),
+		"require this password in the browser (default $LANPAD_PASSWORD; empty = no password)")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -121,6 +145,10 @@ func main() {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/text", p.handleText)
 	mux.HandleFunc("/", handlePage)
+	var handler http.Handler = mux
+	if *password != "" {
+		handler = requirePassword(*password, mux)
+	}
 
 	addr := net.JoinHostPort(*bind, fmt.Sprint(*port))
 	ln, err := net.Listen("tcp", addr)
@@ -136,8 +164,13 @@ func main() {
 	} else {
 		fmt.Printf("  http://%s\n", addr)
 	}
+	if *password != "" {
+		fmt.Println("Password required (any username).")
+	} else {
+		fmt.Println("No password set: anyone on the network can read and edit the pad.")
+	}
 	fmt.Println("Press Ctrl+C to stop.")
 
-	srv := &http.Server{Handler: mux, ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: handler, ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.Serve(ln))
 }
