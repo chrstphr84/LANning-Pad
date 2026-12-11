@@ -1,0 +1,41 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>LANning Pad</title>
+<style>
+  body { margin: 0 }
+  textarea {
+    box-sizing: border-box; width: 100vw; height: 100vh;
+    font: 13px ui-monospace, monospace; padding: 12px; border: 0; outline: 0;
+  }
+</style>
+<textarea id="t" autofocus spellcheck="false" placeholder="Type or paste here..."></textarea>
+<script>
+const t = document.getElementById('t');
+let v = -1, dirty = false, timer;
+
+t.oninput = () => { dirty = true; clearTimeout(timer); timer = setTimeout(push, 300); };
+
+async function push() {
+  const r = await fetch('/text', { method: 'POST', body: t.value });
+  v = (await r.json()).v;
+  dirty = false;
+}
+
+async function pull() {
+  if (dirty) return;
+  try {
+    const d = await (await fetch('/text')).json();
+    // Re-check: the user may have started typing while the request was in flight.
+    if (!dirty && d.v !== v) {
+      const s = t.selectionStart, e = t.selectionEnd;
+      t.value = d.text;
+      t.setSelectionRange(s, e);
+      v = d.v;
+    }
+  } catch (e) {}
+}
+
+setInterval(pull, 1000);
+pull();
+</script>

@@ -1,0 +1,4 @@
+bin/
+dist/
+.mypy_cache/
+.DS_Store
