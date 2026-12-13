@@ -10,7 +10,7 @@ final class PadWindowController: NSObject, WKNavigationDelegate, NSWindowDelegat
     private let passwordProvider: () -> String
     private var loadedPort: Int?
 
-    init(passwordProvider: @escaping () -> String) {
+    init(toolbar: NSView, passwordProvider: @escaping () -> String) {
         self.passwordProvider = passwordProvider
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
@@ -21,7 +21,7 @@ final class PadWindowController: NSObject, WKNavigationDelegate, NSWindowDelegat
             backing: .buffered, defer: false)
         super.init()
         window.title = "LANning Pad"
-        window.contentView = web
+        window.contentView = Self.stack(toolbar: toolbar, below: web)
         window.minSize = NSSize(width: 320, height: 200)
         window.isReleasedWhenClosed = false // closing only hides it; sharing continues
         window.delegate = self
@@ -31,6 +31,24 @@ final class PadWindowController: NSObject, WKNavigationDelegate, NSWindowDelegat
     }
 
     var isVisible: Bool { window.isVisible }
+
+    private static func stack(toolbar: NSView, below web: NSView) -> NSView {
+        let root = NSView()
+        for v in [toolbar, web] {
+            v.translatesAutoresizingMaskIntoConstraints = false
+            root.addSubview(v)
+        }
+        NSLayoutConstraint.activate([
+            toolbar.topAnchor.constraint(equalTo: root.topAnchor),
+            toolbar.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            toolbar.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            web.topAnchor.constraint(equalTo: toolbar.bottomAnchor),
+            web.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            web.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            web.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+        ])
+        return root
+    }
 
     func show(port: Int?, message: String?) {
         update(port: port, message: message)
@@ -61,7 +79,7 @@ final class PadWindowController: NSObject, WKNavigationDelegate, NSWindowDelegat
         web.loadHTMLString("""
             <meta name="color-scheme" content="light dark">
             <body style="font: 13px -apple-system; color: #888; display: grid; place-items: center; height: 90vh; margin: 0; text-align: center; padding: 0 24px">
-            <p>\(esc)<br><br>Use <b>Start Sharing</b> in the LANning Pad menu bar item.</p>
+            <p>\(esc)<br><br>Use <b>Start Sharing</b> above.</p>
             """, baseURL: nil)
     }
 

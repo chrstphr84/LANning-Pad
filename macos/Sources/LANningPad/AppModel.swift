@@ -47,7 +47,7 @@ final class AppModel {
         case .running: return "No network connection found."
         case .failed(let msg): return msg
         case .starting: return "Starting…"
-        case .stopped: return "Not sharing. Choose Start Sharing from the menu bar."
+        case .stopped: return "Not sharing. Choose Start Sharing in the pad window or the menu bar."
         }
     }
 
@@ -111,7 +111,8 @@ final class AppModel {
 
     private var padController: PadWindowController {
         if let pad { return pad }
-        let p = PadWindowController(passwordProvider: { [weak self] in self?.settings.effectivePassword ?? "" })
+        let bar = NSHostingView(rootView: PadToolbar(model: self))
+        let p = PadWindowController(toolbar: bar, passwordProvider: { [weak self] in self?.settings.effectivePassword ?? "" })
         pad = p
         return p
     }

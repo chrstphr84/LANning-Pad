@@ -27,6 +27,7 @@ On first launch, macOS asks whether to allow incoming connections. Click **Allow
 - **Open in Browser**, **Copy LAN Link** and **Show QR Code…** (scan it from a phone). Links and QR codes never include the password.
 - When the Mac has several networks (Wi-Fi, Ethernet, VPN, virtual machine networks), choose which address goes in links and QR codes.
 - **Stop Sharing** stops the server. Quitting the app also stops it, and so does the app crashing.
+- The pad window has its own toolbar with the sharing status, **Start/Stop Sharing**, **Copy LAN Link**, **Show QR Code**, and a **⋯** menu for the rest. On a MacBook with a full menu bar, macOS can hide the app's icon behind the camera notch, so everything works from the window too. To bring the icon back, ⌘-drag it further right, or remove a few other menu bar items.
 - **Settings:** port, **This Mac only**, the pad file, password, start sharing when the app opens, and an opt-in **Start at login**.
 
 Build it with `make app` (needs Xcode 16 or later) and install it with `make install-app`, or copy `dist/LANning Pad.app` to `/Applications` yourself. The app is ad-hoc signed, so on another Mac, right-click it and choose **Open** the first time. The first time sharing starts, macOS asks whether `lanpad` may accept incoming connections. Click **Allow**, or other devices can't connect.

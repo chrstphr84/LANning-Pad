@@ -4,6 +4,11 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-13
+
+### Added
+- Toolbar in the pad window with the sharing status, Start/Stop Sharing, Copy LAN Link, Show QR Code, and a menu for Open in Browser, the network address, Settings and Quit. On a notched MacBook with a crowded menu bar, macOS hides the app's menu bar icon behind the notch, so the app no longer depends on it.
+
 ## [0.4.0] - 2026-12-13
 
 ### Added
@@ -54,7 +59,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.1...HEAD
+[0.4.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.1.0...v0.2.0
