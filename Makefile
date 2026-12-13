@@ -3,7 +3,7 @@ LDFLAGS := -s -w
 GOBUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
 PREFIX  ?= /usr/local
 
-.PHONY: build all mac clean install test
+.PHONY: build all mac app clean install install-app test
 
 # Go server tests plus the page's sync-engine tests (needs Node 20+).
 test:
@@ -28,8 +28,16 @@ mac:
 	lipo -create -output dist/lanpad-macos dist/lanpad-darwin-arm64 dist/lanpad-darwin-amd64
 	codesign --force --sign - dist/lanpad-macos
 
+# macOS menu bar companion with the server bundled: dist/LANning Pad.app (needs Xcode).
+app:
+	macos/build-app.sh
+
+install-app: app
+	rm -rf "/Applications/LANning Pad.app"
+	cp -R "dist/LANning Pad.app" /Applications/
+
 install: build
 	install -m 0755 bin/lanpad $(PREFIX)/bin/lanpad
 
 clean:
-	rm -rf bin dist
+	rm -rf bin dist macos/.build

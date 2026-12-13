@@ -19,6 +19,20 @@ lanpad -version
 
 On first launch, macOS asks whether to allow incoming connections. Click **Allow**.
 
+## macOS menu bar app (optional)
+
+`LANning Pad.app` runs the same server from the menu bar, so you don't need Terminal. It's optional: the `lanpad` command works on its own, and both serve the same page and the same `~/.lanpad.txt`. Don't run both at once on the same port. The app tells you if the port is taken.
+
+- **Show Pad** opens the pad in its own window. The default global shortcut is ⌃⌥⌘L, and you can change it in Settings. Closing the window keeps sharing on.
+- **Open in Browser**, **Copy LAN Link** and **Show QR Code…** (scan it from a phone). Links and QR codes never include the password.
+- When the Mac has several networks (Wi-Fi, Ethernet, VPN, virtual machine networks), choose which address goes in links and QR codes.
+- **Stop Sharing** stops the server. Quitting the app also stops it, and so does the app crashing.
+- **Settings:** port, **This Mac only**, the pad file, password, start sharing when the app opens, and an opt-in **Start at login**.
+
+Build it with `make app` (needs Xcode 16 or later) and install it with `make install-app`, or copy `dist/LANning Pad.app` to `/Applications` yourself. The app is ad-hoc signed, so on another Mac, right-click it and choose **Open** the first time. The first time sharing starts, macOS asks whether `lanpad` may accept incoming connections. Click **Allow**, or other devices can't connect.
+
+The app stores the password in `~/Library/Application Support/LANning Pad/password`, readable only by you, rather than in the Keychain. An ad-hoc-signed app gets a new code identity with every build, so a Keychain item would trigger an access prompt after each update. The pad's text is itself a plain owner-only file, so this gives it the same protection.
+
 ## Password
 
 Without a password, anyone on the network can read and edit the pad. With `-password` (or the `LANPAD_PASSWORD` environment variable), browsers show a sign-in prompt. Leave the username blank or type anything, and enter the password. The browser remembers it until it quits.
@@ -41,6 +55,7 @@ Requires Go 1.26+. `make test` also needs Node 20+ for the page's sync tests.
 
 ```
 make test      # Go server tests + sync-engine race tests (test/pad.test.js)
+make app       # dist/LANning Pad.app: menu bar app with the server bundled (needs Xcode)
 make build     # bin/lanpad for this machine
 make mac       # dist/lanpad-macos (universal: Apple silicon + Intel, ad-hoc signed)
 make all       # mac + Linux amd64/arm64 + Windows amd64 in dist/

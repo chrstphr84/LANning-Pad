@@ -3,3 +3,5 @@ dist/
 .mypy_cache/
 .DS_Store
 assets/
+macos/.build/
+.swiftpm/

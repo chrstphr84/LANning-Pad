@@ -3,8 +3,11 @@ package main
 
 import (
 	_ "embed"
+	"encoding/json"
+	"errors"
 	"flag"
 	"fmt"
+	"io"
 	"log"
 	"net"
 	"net/http"
@@ -13,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"syscall"
 	"time"
 )
 
@@ -57,6 +61,8 @@ func main() {
 	password := flag.String("password", os.Getenv("LANPAD_PASSWORD"),
 		"require this password in the browser (default $LANPAD_PASSWORD; empty = no password)")
 	open := flag.Bool("open", false, "open the pad in this machine's default browser after starting")
+	supervised := flag.Bool("supervised", false,
+		"for the macOS companion: print JSON events on stdout and exit when stdin closes")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 
@@ -73,16 +79,40 @@ func main() {
 	addr := net.JoinHostPort(*bind, fmt.Sprint(*port))
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
+		if *supervised {
+			code := "listen_failed"
+			if errors.Is(err, syscall.EADDRINUSE) {
+				code = "port_in_use"
+			}
+			emit(map[string]any{"event": "error", "code": code, "message": err.Error()})
+			os.Exit(1)
+		}
 		log.Fatalf("listen on %s: %v", addr, err)
+	}
+	actualPort := ln.Addr().(*net.TCPAddr).Port
+
+	srv := &http.Server{Handler: newHandler(p, *password), ReadHeaderTimeout: 10 * time.Second}
+
+	if *supervised {
+		emit(map[string]any{
+			"event": "ready", "version": version, "port": actualPort, "bind": *bind,
+			"file": *file, "password": *password != "",
+		})
+		// The companion holds our stdin open; EOF means it quit or crashed, so don't outlive it.
+		go func() {
+			io.Copy(io.Discard, os.Stdin)
+			os.Exit(0)
+		}()
+		log.Fatal(srv.Serve(ln))
 	}
 
 	fmt.Printf("LANning Pad %s, saving to %s\n", version, *file)
 	if *bind == "0.0.0.0" {
 		for _, ip := range lanAddrs() {
-			fmt.Printf("  http://%s:%d\n", ip, *port)
+			fmt.Printf("  http://%s:%d\n", ip, actualPort)
 		}
 	} else {
-		fmt.Printf("  http://%s\n", addr)
+		fmt.Printf("  http://%s\n", net.JoinHostPort(*bind, fmt.Sprint(actualPort)))
 	}
 	if *password != "" {
 		fmt.Println("Password required (any username).")
@@ -97,11 +127,15 @@ func main() {
 			host = "localhost"
 		}
 		// The password is never put in the URL; the browser prompts for it.
-		if err := openBrowser("http://" + net.JoinHostPort(host, fmt.Sprint(*port)) + "/"); err != nil {
+		if err := openBrowser("http://" + net.JoinHostPort(host, fmt.Sprint(actualPort)) + "/"); err != nil {
 			log.Printf("could not open a browser: %v", err)
 		}
 	}
 
-	srv := &http.Server{Handler: newHandler(p, *password), ReadHeaderTimeout: 10 * time.Second}
 	log.Fatal(srv.Serve(ln))
+}
+
+func emit(v map[string]any) {
+	b, _ := json.Marshal(v)
+	fmt.Println(string(b))
 }

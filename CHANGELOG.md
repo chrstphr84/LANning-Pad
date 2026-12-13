@@ -4,6 +4,19 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-13
+
+### Added
+- Optional macOS menu bar app (`make app`, `macos/`). It starts and supervises the bundled server without Terminal and shows whether sharing is running or stopped. It opens the pad in a native window using the system WebKit, and signs in to a password-protected pad by itself.
+- Menu: Show Pad, Open in Browser, Copy LAN Link, Show QR Code, choice of network address, and Start/Stop Sharing.
+- Configurable global **Show Pad** shortcut (default ⌃⌥⌘L) and opt-in **Start at login**.
+- Settings for port, this-Mac-only, pad file and password. The password is passed to the server through the environment, so it's never on its command line.
+- App icon, built from the project image.
+- `lanpad -supervised`: prints JSON `ready` and `error` events (including `port_in_use`) for the app, and exits when its stdin closes, so it can't outlive the app.
+
+### Changed
+- The startup message and `-open` use the port actually bound, so `-port 0` works.
+
 ## [0.3.0] - 2026-12-13
 
 ### Added
@@ -41,7 +54,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.0...HEAD
+[0.4.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/chrstphr84/lanning-pad/releases/tag/v0.1.0

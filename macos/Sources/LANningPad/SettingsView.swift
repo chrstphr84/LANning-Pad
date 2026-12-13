@@ -1,0 +1,127 @@
+import AppKit
+import ServiceManagement
+import SwiftUI
+
+struct SettingsView: View {
+    let model: AppModel
+    @Bindable var settings: AppSettings
+
+    // Server settings are edited as a draft and applied together, since applying restarts sharing.
+    @State private var port: Int
+    @State private var localOnly: Bool
+    @State private var filePath: String
+    @State private var requirePassword: Bool
+    @State private var password: String
+    @State private var loginOn = LoginItem.isEnabled
+    @State private var loginNote: String?
+
+    init(model: AppModel, settings: AppSettings) {
+        self.model = model
+        self.settings = settings
+        _port = State(initialValue: settings.port)
+        _localOnly = State(initialValue: settings.localOnly)
+        _filePath = State(initialValue: settings.filePath)
+        _requirePassword = State(initialValue: settings.requirePassword)
+        _password = State(initialValue: settings.password)
+    }
+
+    private var savedPassword: String { settings.password }
+    private var dirty: Bool {
+        port != settings.port || localOnly != settings.localOnly || filePath != settings.filePath
+            || requirePassword != settings.requirePassword || (requirePassword && password != savedPassword)
+    }
+    private var problem: String? {
+        if !(1...65535).contains(port) { return "Port must be between 1 and 65535." }
+        if requirePassword && password.isEmpty { return "Enter a password, or turn off “Require a password”." }
+        if filePath.trimmingCharacters(in: .whitespaces).isEmpty { return "Choose a file for the pad." }
+        return nil
+    }
+
+    var body: some View {
+        Form {
+            Section("Sharing") {
+                TextField("Port", value: $port, format: .number.grouping(.never))
+                Toggle("This Mac only (don't share on the network)", isOn: $localOnly)
+                HStack {
+                    TextField("Pad file", text: $filePath)
+                    Button("Choose…", action: chooseFile)
+                }
+            }
+            Section {
+                Toggle("Require a password", isOn: $requirePassword)
+                SecureField("Password", text: $password)
+                    .disabled(!requirePassword)
+            } header: {
+                Text("Access")
+            } footer: {
+                Text("The pad uses plain HTTP: the password and text travel unencrypted. Share only on networks you trust.")
+                    .foregroundStyle(.secondary)
+            }
+            HStack {
+                if let problem { Text(problem).foregroundStyle(.red).font(.callout) }
+                Spacer()
+                Button(model.server.isActive ? "Apply and Restart Sharing" : "Apply", action: apply)
+                    .disabled(!dirty || problem != nil)
+                    .keyboardShortcut(.defaultAction)
+            }
+            Section("App") {
+                Toggle("Start sharing when the app opens", isOn: $settings.startSharingAtLaunch)
+                Toggle("Show the pad window when the app opens", isOn: $settings.showPadAtLaunch)
+                Toggle("Start at login", isOn: Binding(get: { loginOn }, set: setLogin))
+                if let loginNote {
+                    HStack {
+                        Text(loginNote).font(.callout).foregroundStyle(.secondary)
+                        if LoginItem.status == .requiresApproval {
+                            Button("Open Login Items") { SMAppService.openSystemSettingsLoginItems() }
+                        }
+                    }
+                }
+                LabeledContent("Show Pad shortcut") {
+                    HotKeyRecorder(combo: $settings.hotKey)
+                }
+            }
+        }
+        .formStyle(.grouped)
+        .frame(width: 480)
+        .onAppear(perform: refreshLoginNote)
+    }
+
+    private func apply() {
+        settings.port = port
+        settings.localOnly = localOnly
+        settings.filePath = filePath
+        settings.requirePassword = requirePassword
+        if requirePassword { settings.password = password }
+        model.applyServerSettings()
+    }
+
+    private func chooseFile() {
+        let panel = NSOpenPanel()
+        panel.canChooseFiles = true
+        panel.canChooseDirectories = false
+        panel.showsHiddenFiles = true
+        panel.directoryURL = URL(fileURLWithPath: (filePath as NSString).expandingTildeInPath).deletingLastPathComponent()
+        panel.message = "Choose the text file the pad is saved to. To start a new one, type a new path in the field instead."
+        if panel.runModal() == .OK, let url = panel.url {
+            filePath = (url.path as NSString).abbreviatingWithTildeInPath
+        }
+    }
+
+    private func setLogin(_ on: Bool) {
+        do {
+            try LoginItem.set(on)
+        } catch {
+            loginNote = "Couldn't change the login item: \(error.localizedDescription)"
+        }
+        loginOn = LoginItem.isEnabled
+        refreshLoginNote()
+    }
+
+    private func refreshLoginNote() {
+        if LoginItem.status == .requiresApproval {
+            loginNote = "Approve LANning Pad in System Settings › General › Login Items."
+        } else if loginNote?.hasPrefix("Couldn't") != true {
+            loginNote = nil
+        }
+    }
+}

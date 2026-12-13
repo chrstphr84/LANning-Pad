@@ -1,0 +1,79 @@
+import Foundation
+import Observation
+
+/// Host settings, stored locally. The password is kept in its own owner-only file, not in defaults.
+@MainActor @Observable
+final class AppSettings {
+    private let d = UserDefaults.standard
+
+    var port: Int { didSet { d.set(port, forKey: "port") } }
+    var localOnly: Bool { didSet { d.set(localOnly, forKey: "localOnly") } }
+    var filePath: String { didSet { d.set(filePath, forKey: "filePath") } }
+    var requirePassword: Bool { didSet { d.set(requirePassword, forKey: "requirePassword") } }
+    var startSharingAtLaunch: Bool { didSet { d.set(startSharingAtLaunch, forKey: "startSharingAtLaunch") } }
+    var showPadAtLaunch: Bool { didSet { d.set(showPadAtLaunch, forKey: "showPadAtLaunch") } }
+    /// BSD name (en0, en7, utun3…) of the interface whose address goes in links and QR codes.
+    var preferredInterface: String? { didSet { d.set(preferredInterface, forKey: "preferredInterface") } }
+    var hotKey: HotKeyCombo? {
+        didSet { d.set(hotKey.flatMap { try? JSONEncoder().encode($0) }, forKey: "hotKey") }
+    }
+
+    init() {
+        d.register(defaults: [
+            "port": 8001,
+            "localOnly": false,
+            "filePath": "~/.lanpad.txt",
+            "requirePassword": false,
+            "startSharingAtLaunch": true,
+            "showPadAtLaunch": true,
+        ])
+        port = d.integer(forKey: "port")
+        localOnly = d.bool(forKey: "localOnly")
+        filePath = d.string(forKey: "filePath") ?? "~/.lanpad.txt"
+        requirePassword = d.bool(forKey: "requirePassword")
+        startSharingAtLaunch = d.bool(forKey: "startSharingAtLaunch")
+        showPadAtLaunch = d.bool(forKey: "showPadAtLaunch")
+        preferredInterface = d.string(forKey: "preferredInterface")
+        if d.object(forKey: "hotKey") == nil {
+            hotKey = .defaultShowPad
+        } else {
+            hotKey = d.data(forKey: "hotKey").flatMap { try? JSONDecoder().decode(HotKeyCombo.self, from: $0) }
+        }
+    }
+
+    var expandedFilePath: String { (filePath as NSString).expandingTildeInPath }
+
+    var password: String {
+        get { PasswordFile.read() }
+        set { PasswordFile.write(newValue) }
+    }
+
+    /// The password the server should enforce, or "" for none.
+    var effectivePassword: String { requirePassword ? password : "" }
+}
+
+/// The server password, in ~/Library/Application Support/LANning Pad/password (mode 0600).
+///
+/// Not the Keychain: an ad-hoc-signed app gets a new code identity on every build, so macOS
+/// would block on an access prompt after each update. The password guards text that is
+/// itself stored as a plain owner-only file, so an owner-only file matches that protection.
+enum PasswordFile {
+    private static var url: URL {
+        FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
+            .appendingPathComponent("LANning Pad", isDirectory: true)
+            .appendingPathComponent("password")
+    }
+
+    static func read() -> String {
+        (try? String(contentsOf: url, encoding: .utf8)) ?? ""
+    }
+
+    static func write(_ value: String) {
+        let fm = FileManager.default
+        if value.isEmpty { try? fm.removeItem(at: url); return }
+        let dir = url.deletingLastPathComponent()
+        try? fm.createDirectory(at: dir, withIntermediateDirectories: true, attributes: [.posixPermissions: 0o700])
+        fm.createFile(atPath: url.path, contents: Data(value.utf8), attributes: [.posixPermissions: 0o600])
+        try? fm.setAttributes([.posixPermissions: 0o600], ofItemAtPath: url.path)
+    }
+}
