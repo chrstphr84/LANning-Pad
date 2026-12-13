@@ -12,6 +12,9 @@ final class AppSettings {
     var requirePassword: Bool { didSet { d.set(requirePassword, forKey: "requirePassword") } }
     var startSharingAtLaunch: Bool { didSet { d.set(startSharingAtLaunch, forKey: "startSharingAtLaunch") } }
     var showPadAtLaunch: Bool { didSet { d.set(showPadAtLaunch, forKey: "showPadAtLaunch") } }
+    var browseEnabled: Bool { didSet { d.set(browseEnabled, forKey: "browseEnabled") } }
+    var browseFolder: String { didSet { d.set(browseFolder, forKey: "browseFolder") } }
+    var browseHidden: Bool { didSet { d.set(browseHidden, forKey: "browseHidden") } }
     /// BSD name (en0, en7, utun3…) of the interface whose address goes in links and QR codes.
     var preferredInterface: String? { didSet { d.set(preferredInterface, forKey: "preferredInterface") } }
     var hotKey: HotKeyCombo? {
@@ -26,6 +29,8 @@ final class AppSettings {
             "requirePassword": false,
             "startSharingAtLaunch": true,
             "showPadAtLaunch": true,
+            "browseEnabled": false,
+            "browseHidden": false,
         ])
         port = d.integer(forKey: "port")
         localOnly = d.bool(forKey: "localOnly")
@@ -33,6 +38,9 @@ final class AppSettings {
         requirePassword = d.bool(forKey: "requirePassword")
         startSharingAtLaunch = d.bool(forKey: "startSharingAtLaunch")
         showPadAtLaunch = d.bool(forKey: "showPadAtLaunch")
+        browseEnabled = d.bool(forKey: "browseEnabled")
+        browseFolder = d.string(forKey: "browseFolder") ?? ""
+        browseHidden = d.bool(forKey: "browseHidden")
         preferredInterface = d.string(forKey: "preferredInterface")
         if d.object(forKey: "hotKey") == nil {
             hotKey = .defaultShowPad
@@ -42,6 +50,9 @@ final class AppSettings {
     }
 
     var expandedFilePath: String { (filePath as NSString).expandingTildeInPath }
+    var expandedBrowseFolder: String { (browseFolder as NSString).expandingTildeInPath }
+    /// The folder the server should share, or nil when browsing is off.
+    var activeBrowseFolder: String? { browseEnabled && !browseFolder.isEmpty ? expandedBrowseFolder : nil }
 
     var password: String {
         get { PasswordFile.read() }

@@ -19,6 +19,8 @@ final class ServerController {
     var onStateChange: (() -> Void)?
     /// Set when the last start failed because something else holds this port.
     private(set) var portConflict: Int?
+    /// The folder the running server shares on its Browse page, if any.
+    private(set) var browsing: String?
 
     private let settings: AppSettings
     private var process: Process?
@@ -53,6 +55,10 @@ final class ServerController {
             "-bind", settings.localOnly ? "127.0.0.1" : "0.0.0.0",
             "-file", settings.expandedFilePath,
         ]
+        if let folder = settings.activeBrowseFolder {
+            p.arguments! += ["-browse", folder]
+            if settings.browseHidden { p.arguments!.append("-browse-hidden") }
+        }
         // Passed by environment, not argument, so it doesn't show up in `ps`.
         var env = ProcessInfo.processInfo.environment
         env["LANPAD_PASSWORD"] = settings.effectivePassword
@@ -77,6 +83,7 @@ final class ServerController {
 
         stopping = false
         portConflict = nil
+        browsing = nil
         buffer = Data()
         stderrTail = ""
         state = .starting
@@ -141,12 +148,16 @@ final class ServerController {
             if event == "ready", let port = obj["port"] as? Int {
                 readyTimeout?.cancel()
                 let bind = obj["bind"] as? String ?? ""
+                browsing = (obj["browse"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 state = .running(port: port, localOnly: bind.hasPrefix("127."), password: obj["password"] as? Bool ?? false)
             } else if event == "error" {
                 readyTimeout?.cancel()
                 if obj["code"] as? String == "port_in_use" {
                     portConflict = settings.port
                     state = .failed("Port \(settings.port) is already in use, maybe by another lanpad. Choose Stop Other Server, or pick a different port in Settings.")
+                } else if obj["code"] as? String == "browse_failed" {
+                    let name = (settings.browseFolder as NSString).lastPathComponent
+                    state = .failed("Couldn't share the folder “\(name)”: it may have been moved or deleted. Choose another folder in Settings, or turn off Browse Folder.")
                 } else {
                     state = .failed(obj["message"] as? String ?? "The server couldn't start.")
                 }
@@ -158,6 +169,7 @@ final class ServerController {
         guard proc === process else { return }
         process = nil
         stdinPipe = nil
+        browsing = nil
         readyTimeout?.cancel()
         if stopping {
             if case .failed = state {} else { state = .stopped }

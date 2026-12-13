@@ -134,7 +134,7 @@ func serveAsset(name, ctype string) http.HandlerFunc {
 	}
 }
 
-func newHandler(p *pad, fs *fileStore, password string) http.Handler {
+func newHandler(p *pad, fs *fileStore, br *browser, password string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", serveAsset("web/index.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /pad.js", serveAsset("web/pad.js", "text/javascript; charset=utf-8"))
@@ -145,6 +145,18 @@ func newHandler(p *pad, fs *fileStore, password string) http.Handler {
 	mux.HandleFunc("POST /files", fs.handleUpload)
 	mux.HandleFunc("GET /files/{id}", fs.handleDownload)
 	mux.HandleFunc("DELETE /files/{id}", fs.handleDelete)
+	mux.HandleFunc("GET /config", func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Cache-Control", "no-store")
+		c := map[string]any{"browse": nil}
+		if br != nil {
+			c["browse"] = br.name()
+		}
+		writeJSON(w, http.StatusOK, c)
+	})
+	// With no folder chosen, /browse doesn't exist at all: listings and direct links both 404.
+	if br != nil {
+		mux.HandleFunc("GET /browse/{path...}", br.handle)
+	}
 	if password == "" {
 		return mux
 	}

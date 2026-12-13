@@ -46,6 +46,9 @@ struct PadToolbar: View {
             Menu {
                 Button("Open in Browser") { model.openInBrowser() }
                     .disabled(!model.server.isRunning)
+                if model.server.browsing != nil {
+                    Button("Open Browse Page") { model.openBrowsePage() }
+                }
                 if model.network.addresses.count > 1 && model.server.isRunning {
                     Picker("Share Address", selection: model.preferredInterfaceBinding) {
                         ForEach(model.network.addresses) { a in Text(a.label).tag(Optional(a.interface)) }

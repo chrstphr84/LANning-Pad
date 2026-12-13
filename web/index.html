@@ -37,6 +37,7 @@
   .err { color: var(--err); flex-basis: 100%; padding-left: 0 }
   li.failed { flex-wrap: wrap }
   progress { width: 90px }
+  #browse { max-width: 40vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   a.btn { font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line);
     border-radius: 6px; padding: 3px 9px; text-decoration: none }
   a.btn:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px }
@@ -75,6 +76,7 @@
 <div id="bar">
   <button id="add">Add files…</button>
   <input id="picker" type="file" multiple hidden>
+  <a id="browse" class="btn" href="/browse/" hidden></a>
   <span id="status" role="status" aria-live="polite">Connecting…</span>
   <button id="retry" hidden>Retry</button>
   <button id="copy">Copy text</button>
@@ -238,5 +240,12 @@ $('keep').addEventListener('click', () => sync.keepMine());
 $('load').addEventListener('click', () => sync.loadHost());
 sync.start();
 files.start();
+// The Browse link only exists when the host chose a folder to share.
+fetch(location.origin + '/config', { cache: 'no-store' }).then(r => r.json()).then(c => {
+  if (!c.browse) return;
+  $('browse').textContent = 'Browse ' + c.browse;
+  $('browse').title = 'Read-only folder shared by the host';
+  $('browse').hidden = false;
+}).catch(() => {});
 </script>
 </html>

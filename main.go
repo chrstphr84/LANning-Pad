@@ -64,6 +64,8 @@ func main() {
 	maxFileMB := flag.Int64("max-file-mb", 1024, "largest file that can be shared, in MB")
 	maxTotalMB := flag.Int64("max-total-mb", 4096, "total size of all shared files, in MB")
 	keepFiles := flag.Duration("keep-files", 24*time.Hour, "remove shared files after this long (0 = keep until removed)")
+	browseDir := flag.String("browse", "", "share this folder read-only on a Browse page (empty = off)")
+	browseHidden := flag.Bool("browse-hidden", false, "include hidden files (names starting with .) on the Browse page")
 	open := flag.Bool("open", false, "open the pad in this machine's default browser after starting")
 	supervised := flag.Bool("supervised", false,
 		"for the macOS companion: print JSON events on stdout and exit when stdin closes")
@@ -90,6 +92,18 @@ func main() {
 		}
 	}()
 
+	var br *browser
+	if *browseDir != "" {
+		br, err = newBrowser(*browseDir, *browseHidden)
+		if err != nil {
+			if *supervised {
+				emit(map[string]any{"event": "error", "code": "browse_failed", "message": err.Error()})
+				os.Exit(1)
+			}
+			log.Fatalf("browse folder: %v", err)
+		}
+	}
+
 	addr := net.JoinHostPort(*bind, fmt.Sprint(*port))
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -105,12 +119,12 @@ func main() {
 	}
 	actualPort := ln.Addr().(*net.TCPAddr).Port
 
-	srv := &http.Server{Handler: newHandler(p, fs, *password), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: newHandler(p, fs, br, *password), ReadHeaderTimeout: 10 * time.Second}
 
 	if *supervised {
 		emit(map[string]any{
 			"event": "ready", "version": version, "port": actualPort, "bind": *bind,
-			"file": *file, "filesDir": *filesDir, "password": *password != "",
+			"file": *file, "filesDir": *filesDir, "browse": *browseDir, "password": *password != "",
 		})
 		// The companion holds our stdin open; EOF means it quit or crashed, so don't outlive it.
 		go func() {
@@ -127,6 +141,9 @@ func main() {
 		}
 	} else {
 		fmt.Printf("  http://%s\n", net.JoinHostPort(*bind, fmt.Sprint(actualPort)))
+	}
+	if br != nil {
+		fmt.Printf("Browse page (read-only): %s at /browse/\n", br.dir)
 	}
 	if *password != "" {
 		fmt.Println("Password required (any username).")

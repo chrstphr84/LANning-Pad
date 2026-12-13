@@ -78,6 +78,12 @@ final class AppModel {
         NSWorkspace.shared.open(url)
     }
 
+    func openBrowsePage() {
+        guard server.browsing != nil, let port = server.port,
+              let url = URL(string: "http://localhost:\(port)/browse/") else { return }
+        NSWorkspace.shared.open(url)
+    }
+
     func copyLANLink() {
         guard let url = lanURL else { return }
         NSPasteboard.general.clearContents()

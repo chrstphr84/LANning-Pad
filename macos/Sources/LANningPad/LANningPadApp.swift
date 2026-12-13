@@ -44,10 +44,16 @@ struct MenuContent: View {
         if case .failed(let msg) = model.server.state {
             Text(msg)
         }
+        if let folder = model.server.browsing {
+            Text("Browse Folder: \((folder as NSString).lastPathComponent) (read-only)")
+        }
         Divider()
         Button("Show Pad" + (model.settings.hotKey.map { "  \($0.display)" } ?? "")) { model.showPad() }
         Button("Open in Browser") { model.openInBrowser() }
             .disabled(!model.server.isRunning)
+        if model.server.browsing != nil {
+            Button("Open Browse Page") { model.openBrowsePage() }
+        }
         Divider()
         Button("Copy LAN Link") { model.copyLANLink() }
             .disabled(model.lanURL == nil)

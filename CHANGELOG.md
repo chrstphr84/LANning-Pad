@@ -4,6 +4,18 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.7.0] - 2026-12-13
+
+### Added
+- Browse Folder: `-browse <folder>` serves a read-only page at `/browse/` that lists the folder and its subfolders, with downloads. It replaces a separate `python -m http.server`.
+- Access goes through Go's `os.Root`, so nothing outside the folder is reachable, including through symlinks. Hidden files are left out of listings and refused at their URLs unless `-browse-hidden` is set. With browsing off, listings and direct links both return 404.
+- The pad's footer shows a **Browse** link while a folder is shared (`GET /config` tells the page).
+- Mac app: a **Browse Folder** section in Settings (folder picker, hidden files), the shared folder shown in the menu, and **Open Browse Page** in the menu and the pad window's ⋯ menu. A folder that has gone missing gets a clear message instead of a silent failure.
+
+### Fixed
+- The Mac app's Settings window opened as a bare title bar, with no settings visible. It has been broken since 0.4.0.
+- The QR window cut off its explanation when there's no LAN link to show.
+
 ## [0.6.0] - 2026-12-13
 
 ### Added
@@ -76,7 +88,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.6.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.7.0...HEAD
+[0.7.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.0...v0.4.1

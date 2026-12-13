@@ -45,6 +45,7 @@ struct QRView: View {
             } else {
                 Image(systemName: "qrcode").font(.system(size: 64)).foregroundStyle(.tertiary)
                 Text(model.lanUnavailableReason).multilineTextAlignment(.center).foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(24)
