@@ -4,6 +4,28 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-13
+
+### Added
+- Status indicator: **Saving…**, **Saved to host**, **Unsaved** (with the reason, a retry countdown, and a **Retry** button).
+- Conflict handling: saves carry the revision they were based on (`If-Match`), and the host rejects them with `412` if another device changed the pad first. The page keeps your draft and offers **Keep my version** or **Load host copy**.
+- **Copy text** button, with a select-and-copy fallback for plain-HTTP LAN pages where the Clipboard API isn't available.
+- `-open` flag to open the pad in this machine's default browser after starting (the password is never put in the URL).
+- `make test`: Go server tests and Node tests that reproduce the sync races below.
+- Light and dark appearance; the text box has an accessible name.
+
+### Changed
+- Revisions are a hash of the text instead of a counter, so restarting the host with the same text doesn't cause a conflict.
+- Polls send `?since=<revision>` and get `204 No Content` when nothing changed, instead of the whole pad every second.
+- The page is read-only until the host's text has loaded, so early typing can't replace text you haven't seen.
+- Unknown paths return 404 instead of the pad page.
+
+### Fixed
+- A failed save was never retried. Saves now retry with backoff (up to 30 s) and immediately when the host is reachable again.
+- An acknowledgement for an older save could mark newer typing as saved, letting the next poll replace it.
+- A read that was in flight during a save could overwrite newer text when it arrived.
+- When a save's response was lost but the save had landed, the retry could report a false conflict. It's now reconciled.
+
 ## [0.2.0] - 2026-12-11
 
 ### Added
@@ -19,6 +41,7 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/chrstphr84/lanning-pad/releases/tag/v0.1.0

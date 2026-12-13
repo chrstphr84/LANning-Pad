@@ -1,0 +1,164 @@
+package main
+
+import (
+	"crypto/sha256"
+	"crypto/subtle"
+	"embed"
+	"encoding/hex"
+	"encoding/json"
+	"io"
+	"log"
+	"net/http"
+	"os"
+	"strings"
+	"sync"
+)
+
+//go:embed web
+var webFS embed.FS
+
+const maxBody = 10 << 20 // 10 MiB
+
+// revision identifies pad contents. Deriving it from the text (rather than a
+// counter) keeps it stable across server restarts, so clients holding unsaved
+// edits don't see a false conflict after the host restarts.
+func revision(text string) string {
+	sum := sha256.Sum256([]byte(text))
+	return hex.EncodeToString(sum[:8])
+}
+
+type pad struct {
+	mu    sync.Mutex
+	text  string
+	rev   string
+	store string
+}
+
+func newPad(store string) (*pad, error) {
+	p := &pad{store: store}
+	b, err := os.ReadFile(store)
+	if err != nil && !os.IsNotExist(err) {
+		return nil, err
+	}
+	p.text = string(b)
+	p.rev = revision(p.text)
+	return p, nil
+}
+
+type padState struct {
+	Text string `json:"text"`
+	V    string `json:"v"`
+}
+
+func (p *pad) snapshot() padState {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return padState{Text: p.text, V: p.rev}
+}
+
+// save stores text if ifMatch is empty or equals the current revision. The
+// check and the write happen under one lock so concurrent writers can't both pass.
+func (p *pad) save(text, ifMatch string) (padState, bool, error) {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if ifMatch != "" && ifMatch != p.rev {
+		return padState{Text: p.text, V: p.rev}, false, nil
+	}
+	if text != p.text {
+		// Write-then-rename so a crash mid-write never truncates the saved pad.
+		tmp := p.store + ".tmp"
+		if err := os.WriteFile(tmp, []byte(text), 0o600); err != nil {
+			return padState{}, false, err
+		}
+		if err := os.Rename(tmp, p.store); err != nil {
+			return padState{}, false, err
+		}
+		p.text = text
+		p.rev = revision(text)
+	}
+	return padState{Text: p.text, V: p.rev}, true, nil
+}
+
+func writeJSON(w http.ResponseWriter, status int, v any) {
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(status)
+	json.NewEncoder(w).Encode(v)
+}
+
+func etag(rev string) string { return `"` + rev + `"` }
+
+func (p *pad) handleGet(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	s := p.snapshot()
+	w.Header().Set("ETag", etag(s.V))
+	// ?since=<rev> lets pollers skip downloading an unchanged pad.
+	if since := r.URL.Query().Get("since"); since != "" && since == s.V {
+		w.WriteHeader(http.StatusNoContent)
+		return
+	}
+	writeJSON(w, http.StatusOK, s)
+}
+
+func (p *pad) handlePost(w http.ResponseWriter, r *http.Request) {
+	w.Header().Set("Cache-Control", "no-store")
+	b, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxBody))
+	if err != nil {
+		writeJSON(w, http.StatusRequestEntityTooLarge, map[string]string{"error": "body too large"})
+		return
+	}
+	ifMatch := strings.Trim(strings.TrimSpace(r.Header.Get("If-Match")), `"`)
+	s, ok, err := p.save(string(b), ifMatch)
+	if err != nil {
+		log.Printf("save failed: %v", err)
+		writeJSON(w, http.StatusInternalServerError, map[string]string{"error": "save failed"})
+		return
+	}
+	w.Header().Set("ETag", etag(s.V))
+	if !ok {
+		// Return the host copy so the client can offer keep-mine / load-host.
+		writeJSON(w, http.StatusPreconditionFailed, s)
+		return
+	}
+	writeJSON(w, http.StatusOK, map[string]string{"v": s.V})
+}
+
+func serveAsset(name, ctype string) http.HandlerFunc {
+	b, err := webFS.ReadFile(name)
+	if err != nil {
+		panic(err)
+	}
+	return func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", ctype)
+		w.Header().Set("Cache-Control", "no-store")
+		w.Write(b)
+	}
+}
+
+func newHandler(p *pad, password string) http.Handler {
+	mux := http.NewServeMux()
+	mux.HandleFunc("GET /{$}", serveAsset("web/index.html", "text/html; charset=utf-8"))
+	mux.HandleFunc("GET /pad.js", serveAsset("web/pad.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /text", p.handleGet)
+	mux.HandleFunc("POST /text", p.handlePost)
+	if password == "" {
+		return mux
+	}
+	return requirePassword(password, mux)
+}
+
+// requirePassword wraps h in HTTP Basic Auth. The username is ignored.
+// Browsers resend the credentials automatically for the page's own fetch() calls.
+func requirePassword(password string, h http.Handler) http.Handler {
+	// Comparing fixed-length hashes keeps the comparison constant-time regardless of input length.
+	want := sha256.Sum256([]byte(password))
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		_, got, ok := r.BasicAuth()
+		gotSum := sha256.Sum256([]byte(got))
+		if !ok || subtle.ConstantTimeCompare(gotSum[:], want[:]) != 1 {
+			w.Header().Set("WWW-Authenticate", `Basic realm="LANning Pad", charset="UTF-8"`)
+			http.Error(w, "password required", http.StatusUnauthorized)
+			return
+		}
+		h.ServeHTTP(w, r)
+	})
+}

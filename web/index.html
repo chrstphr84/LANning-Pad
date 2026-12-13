@@ -1,43 +1,131 @@
 <!doctype html>
+<html lang="en">
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
 <title>LANning Pad</title>
 <style>
-  body { margin: 0 }
-  textarea {
-    box-sizing: border-box; width: 100vw; height: 100vh;
-    font: 13px ui-monospace, monospace; padding: 12px; border: 0; outline: 0;
+  :root {
+    --bg: #fff; --fg: #1d1d1f; --muted: #6e6e73; --bar: rgba(255,255,255,.88);
+    --line: #d2d2d7; --warn-bg: #fff4e5; --warn-fg: #7a4a00; --err: #b3261e; --btn: #f2f2f4;
   }
-</style>
-<textarea id="t" autofocus spellcheck="false" placeholder="Type or paste here..."></textarea>
-<script>
-const t = document.getElementById('t');
-// location.origin never contains user:pass, which fetch() rejects on pages opened via http://:pw@host.
-const api = location.origin + '/text';
-let v = -1, dirty = false, timer;
-
-t.oninput = () => { dirty = true; clearTimeout(timer); timer = setTimeout(push, 300); };
-
-async function push() {
-  const r = await fetch(api, { method: 'POST', body: t.value });
-  v = (await r.json()).v;
-  dirty = false;
-}
-
-async function pull() {
-  if (dirty) return;
-  try {
-    const d = await (await fetch(api)).json();
-    // Re-check: the user may have started typing while the request was in flight.
-    if (!dirty && d.v !== v) {
-      const s = t.selectionStart, e = t.selectionEnd;
-      t.value = d.text;
-      t.setSelectionRange(s, e);
-      v = d.v;
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #1c1c1e; --fg: #f2f2f7; --muted: #98989f; --bar: rgba(28,28,30,.88);
+      --line: #3a3a3c; --warn-bg: #3a2a10; --warn-fg: #ffd08a; --err: #ff6b60; --btn: #2c2c2e;
     }
-  } catch (e) {}
+  }
+  * { box-sizing: border-box }
+  html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg) }
+  body { display: flex; flex-direction: column; font: 13px -apple-system, system-ui, sans-serif }
+  textarea {
+    flex: 1; width: 100%; resize: none; border: 0; outline: 0; padding: 12px 12px 40px;
+    background: var(--bg); color: var(--fg); font: 13px/1.45 ui-monospace, Menlo, monospace;
+  }
+  #bar {
+    position: fixed; right: 10px; bottom: 10px; display: flex; gap: 8px; align-items: center;
+    padding: 4px 6px 4px 10px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--bar); backdrop-filter: blur(8px); color: var(--muted);
+  }
+  #status[data-state="unsaved"], #status[data-state="offline"] { color: var(--err) }
+  button {
+    font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 9px; cursor: pointer;
+  }
+  button:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px }
+  #conflict {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 12px;
+    background: var(--warn-bg); color: var(--warn-fg); border-bottom: 1px solid var(--line);
+  }
+  #conflict span { flex: 1 1 260px }
+  [hidden] { display: none !important }
+</style>
+
+<div id="conflict" role="alert" hidden>
+  <span>This pad was changed on another device while you were editing. Your version is still here.</span>
+  <button id="keep">Keep my version</button>
+  <button id="load">Load host copy</button>
+</div>
+<textarea id="t" aria-label="Shared text" spellcheck="false" autocapitalize="off" autocomplete="off"
+  readonly placeholder="Connecting to host…"></textarea>
+<div id="bar">
+  <span id="status" role="status" aria-live="polite">Connecting…</span>
+  <button id="retry" hidden>Retry</button>
+  <button id="copy">Copy text</button>
+</div>
+
+<script src="/pad.js"></script>
+<script>
+const $ = id => document.getElementById(id);
+const t = $('t'), statusEl = $('status');
+let flash = null;
+
+const sync = createSync({
+  // location.origin never contains user:pass, which fetch() rejects on pages opened via http://:pw@host.
+  api: location.origin + '/text',
+  fetch: (u, opts) => fetch(u, { cache: 'no-store', ...opts }),
+  getText: () => t.value,
+  setText: text => {
+    const s = t.selectionStart, e = t.selectionEnd;
+    t.value = text;
+    if (document.activeElement === t) t.setSelectionRange(s, e);
+  },
+  onLoaded: () => {
+    t.readOnly = false;
+    t.placeholder = 'Type or paste here…';
+    t.focus();
+  },
+  onStatus: render,
+  setTimeout: (f, ms) => setTimeout(f, ms),
+  clearTimeout: id => clearTimeout(id),
+  now: () => Date.now(),
+});
+
+function render(st) {
+  $('conflict').hidden = st.state !== 'conflict';
+  $('retry').hidden = !(st.state === 'unsaved' && st.error);
+  if (flash) return;
+  let msg = {
+    loading: 'Connecting…',
+    offline: "Can't reach host — retrying",
+    saving: 'Saving…',
+    saved: 'Saved to host',
+    unsaved: 'Unsaved',
+    conflict: 'Unsaved — choose a version',
+  }[st.state];
+  if (st.state === 'unsaved' && st.error) {
+    msg += ' · ' + st.error;
+    if (st.retryInMs != null) msg += ` · retrying in ${Math.ceil(st.retryInMs / 1000)}s`;
+  } else if (st.state === 'saved' && !st.reachable) {
+    msg = "Can't reach host";
+  }
+  statusEl.textContent = msg;
+  statusEl.dataset.state = st.state === 'saved' && !st.reachable ? 'offline' : st.state;
 }
 
-setInterval(pull, 1000);
-pull();
+function say(msg, ms = 2500) {
+  clearTimeout(flash);
+  statusEl.textContent = msg;
+  flash = setTimeout(() => { flash = null; sync.refresh(); }, ms);
+}
+
+async function copyText() {
+  // The Clipboard API needs a secure context (HTTPS or localhost); LAN HTTP pages fall back to execCommand.
+  if (window.isSecureContext && navigator.clipboard) {
+    try { await navigator.clipboard.writeText(t.value); return say('Copied'); } catch (e) {}
+  }
+  t.focus();
+  t.select();
+  let ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) {}
+  say(ok ? 'Copied' : 'Text selected — press ⌘C or Ctrl+C', ok ? 2500 : 5000);
+}
+
+t.addEventListener('input', () => sync.edited());
+$('copy').addEventListener('click', copyText);
+$('retry').addEventListener('click', () => sync.retryNow());
+$('keep').addEventListener('click', () => sync.keepMine());
+$('load').addEventListener('click', () => sync.loadHost());
+sync.start();
 </script>
+</html>

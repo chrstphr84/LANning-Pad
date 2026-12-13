@@ -2,6 +2,8 @@
 
 One shared text box for machines on the same network. Run `lanpad` on one machine, then open the URL it prints in a browser on any other machine. Text syncs both ways about once a second and is saved to `~/.lanpad.txt`.
 
+The status in the bottom corner shows **Saving…**, **Saved to host**, or **Unsaved**. If the host can't be reached, your text stays in the page and saves when the host is back. If two devices edit at once, the second one to save sees a banner and chooses **Keep my version** or **Load host copy**. Nothing is overwritten without that choice. **Copy text** copies the whole pad, which is handy on a phone.
+
 ## Run
 
 ```
@@ -9,6 +11,7 @@ lanpad                 # serves on port 8001, all interfaces
 lanpad -port 9000
 lanpad -file ~/notes/pad.txt
 lanpad -bind 127.0.0.1 # this machine only
+lanpad -open           # also open the pad in this machine's browser
 lanpad -password 'correct horse'
 LANPAD_PASSWORD='correct horse' lanpad
 lanpad -version
@@ -34,9 +37,10 @@ The current version is in `VERSION`, and changes are recorded in `CHANGELOG.md`.
 
 ## Build
 
-Requires Go 1.26+.
+Requires Go 1.26+. `make test` also needs Node 20+ for the page's sync tests.
 
 ```
+make test      # Go server tests + sync-engine race tests (test/pad.test.js)
 make build     # bin/lanpad for this machine
 make mac       # dist/lanpad-macos (universal: Apple silicon + Intel, ad-hoc signed)
 make all       # mac + Linux amd64/arm64 + Windows amd64 in dist/

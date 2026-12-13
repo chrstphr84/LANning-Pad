@@ -3,7 +3,13 @@ LDFLAGS := -s -w
 GOBUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
 PREFIX  ?= /usr/local
 
-.PHONY: build all mac clean install
+.PHONY: build all mac clean install test
+
+# Go server tests plus the page's sync-engine tests (needs Node 20+).
+test:
+	go vet ./...
+	go test ./...
+	node --test test/pad.test.js
 
 # Binary for this machine.
 build:
