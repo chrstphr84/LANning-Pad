@@ -17,6 +17,8 @@ final class ServerController {
 
     private(set) var state: State = .stopped { didSet { if state != oldValue { onStateChange?() } } }
     var onStateChange: (() -> Void)?
+    /// Set when the last start failed because something else holds this port.
+    private(set) var portConflict: Int?
 
     private let settings: AppSettings
     private var process: Process?
@@ -35,6 +37,7 @@ final class ServerController {
     }
     var isRunning: Bool { port != nil }
     var isActive: Bool { process != nil }
+    var childPID: pid_t? { process?.processIdentifier }
 
     func start() {
         guard process == nil else { return }
@@ -73,6 +76,7 @@ final class ServerController {
         }
 
         stopping = false
+        portConflict = nil
         buffer = Data()
         stderrTail = ""
         state = .starting
@@ -141,7 +145,8 @@ final class ServerController {
             } else if event == "error" {
                 readyTimeout?.cancel()
                 if obj["code"] as? String == "port_in_use" {
-                    state = .failed("Port \(settings.port) is already in use. Another lanpad may be running — stop it, or choose a different port in Settings.")
+                    portConflict = settings.port
+                    state = .failed("Port \(settings.port) is already in use, maybe by another lanpad. Choose Stop Other Server, or pick a different port in Settings.")
                 } else {
                     state = .failed(obj["message"] as? String ?? "The server couldn't start.")
                 }

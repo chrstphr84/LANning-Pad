@@ -21,7 +21,12 @@ struct PadToolbar: View {
                 .help(model.statusLine)
             Spacer(minLength: 8)
 
-            Button(model.server.isActive ? "Stop Sharing" : "Start Sharing") { model.toggleSharing() }
+            if let port = model.server.portConflict {
+                Button("Stop Other Server…") { model.stopOtherServer() }
+                    .help("Stop whatever is using port \(port), then start sharing")
+            } else {
+                Button(model.server.isActive ? "Stop Sharing" : "Start Sharing") { model.toggleSharing() }
+            }
 
             Button {
                 model.copyLANLink()

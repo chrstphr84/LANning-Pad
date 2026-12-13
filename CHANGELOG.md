@@ -4,6 +4,11 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-13
+
+### Added
+- **Stop Other Server…** in the menu bar menu and the pad window, shown when sharing can't start because the port is taken. It finds the process using the port (for example a `lanpad` left running in a Terminal window you can't find), names it and its path, and asks before stopping it. Then it starts sharing. A program that isn't a LANning Pad server gets a warning, and it's never force-quit if it ignores the request.
+
 ## [0.4.1] - 2026-12-13
 
 ### Added
@@ -59,7 +64,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.1...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.3.0...v0.4.0
 [0.3.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.2.0...v0.3.0

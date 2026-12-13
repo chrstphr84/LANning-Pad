@@ -105,6 +105,51 @@ final class AppModel {
         if server.isActive || server.state != .stopped { server.restart() }
     }
 
+    /// Find whatever holds the port, confirm with the user, stop it, then start sharing.
+    func stopOtherServer() {
+        guard let port = server.portConflict else { return }
+        let owners = PortOwner.find(port: port).filter { $0.pid != server.childPID }
+        NSApp.activate()
+
+        guard !owners.isEmpty else {
+            let a = NSAlert()
+            a.messageText = "Couldn't find what's using port \(port)"
+            a.informativeText = "It may already have quit, or belong to macOS or another user. Try Start Sharing again, or choose a different port in Settings."
+            a.addButton(withTitle: "Start Sharing")
+            a.addButton(withTitle: "Cancel")
+            if a.runModal() == .alertFirstButtonReturn { server.start() }
+            return
+        }
+
+        let a = NSAlert()
+        let list = owners.map { "“\($0.name)” (process \($0.pid))" }.joined(separator: ", ")
+        a.messageText = "Stop \(list)?"
+        var info = owners.compactMap(\.path).joined(separator: "\n")
+        if owners.allSatisfy(\.isLanpad) {
+            info += "\n\nIts text is already saved, so nothing is lost. LANning Pad will start sharing on port \(port) afterward."
+        } else {
+            a.alertStyle = .warning
+            info += "\n\nThis isn't a LANning Pad server. Stopping it may lose its unsaved work."
+        }
+        a.informativeText = info
+        a.addButton(withTitle: "Stop It")
+        a.addButton(withTitle: "Cancel")
+        guard a.runModal() == .alertFirstButtonReturn else { return }
+
+        Task {
+            var stillRunning: [PortOwner] = []
+            for o in owners where !(await o.stop()) { stillRunning.append(o) }
+            if stillRunning.isEmpty {
+                server.start()
+            } else {
+                let e = NSAlert()
+                e.messageText = "Couldn't stop " + stillRunning.map { "“\($0.name)” (process \($0.pid))" }.joined(separator: ", ")
+                e.informativeText = "It may belong to another user, or it didn't quit when asked. Quit it yourself, or choose a different port in Settings."
+                e.runModal()
+            }
+        }
+    }
+
     func quit() { NSApp.terminate(nil) }
 
     // MARK: Private

@@ -59,6 +59,9 @@ struct MenuContent: View {
         }
         Divider()
         Button(model.server.isActive ? "Stop Sharing" : "Start Sharing") { model.toggleSharing() }
+        if let port = model.server.portConflict {
+            Button("Stop Other Server on Port \(port)…") { model.stopOtherServer() }
+        }
         Divider()
         Button("Settings…") { model.showSettings() }
             .keyboardShortcut(",")

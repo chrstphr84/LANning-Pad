@@ -79,7 +79,7 @@ final class PadWindowController: NSObject, WKNavigationDelegate, NSWindowDelegat
         web.loadHTMLString("""
             <meta name="color-scheme" content="light dark">
             <body style="font: 13px -apple-system; color: #888; display: grid; place-items: center; height: 90vh; margin: 0; text-align: center; padding: 0 24px">
-            <p>\(esc)<br><br>Use <b>Start Sharing</b> above.</p>
+            <p>\(esc)<br><br>Use the buttons above.</p>
             """, baseURL: nil)
     }
 

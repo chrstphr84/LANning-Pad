@@ -26,6 +26,7 @@ On first launch, macOS asks whether to allow incoming connections. Click **Allow
 - **Show Pad** opens the pad in its own window. The default global shortcut is ⌃⌥⌘L, and you can change it in Settings. Closing the window keeps sharing on.
 - **Open in Browser**, **Copy LAN Link** and **Show QR Code…** (scan it from a phone). Links and QR codes never include the password.
 - When the Mac has several networks (Wi-Fi, Ethernet, VPN, virtual machine networks), choose which address goes in links and QR codes.
+- If the port is already taken, for example by a `lanpad` you started in a Terminal window you can't find, choose **Stop Other Server…**. The app shows which process holds the port and asks before stopping it, then starts sharing. It only sees your own processes, and it won't force-quit a program that isn't a LANning Pad server.
 - **Stop Sharing** stops the server. Quitting the app also stops it, and so does the app crashing.
 - The pad window has its own toolbar with the sharing status, **Start/Stop Sharing**, **Copy LAN Link**, **Show QR Code**, and a **⋯** menu for the rest. On a MacBook with a full menu bar, macOS can hide the app's icon behind the camera notch, so everything works from the window too. To bring the icon back, ⌘-drag it further right, or remove a few other menu bar items.
 - **Settings:** port, **This Mac only**, the pad file, password, start sharing when the app opens, and an opt-in **Start at login**.
