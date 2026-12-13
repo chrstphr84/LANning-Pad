@@ -134,12 +134,17 @@ func serveAsset(name, ctype string) http.HandlerFunc {
 	}
 }
 
-func newHandler(p *pad, password string) http.Handler {
+func newHandler(p *pad, fs *fileStore, password string) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", serveAsset("web/index.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /pad.js", serveAsset("web/pad.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /files.js", serveAsset("web/files.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /text", p.handleGet)
 	mux.HandleFunc("POST /text", p.handlePost)
+	mux.HandleFunc("GET /files", fs.handleList)
+	mux.HandleFunc("POST /files", fs.handleUpload)
+	mux.HandleFunc("GET /files/{id}", fs.handleDownload)
+	mux.HandleFunc("DELETE /files/{id}", fs.handleDelete)
 	if password == "" {
 		return mux
 	}

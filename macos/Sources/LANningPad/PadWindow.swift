@@ -4,18 +4,19 @@ import WebKit
 /// The pad in its own window: the same web page other devices use, loaded from
 /// the local server in the system WebKit (no bundled browser).
 @MainActor
-final class PadWindowController: NSObject, WKNavigationDelegate, NSWindowDelegate {
+final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSWindowDelegate {
     private let window: NSWindow
     private let web: WKWebView
     private let passwordProvider: () -> String
     private var loadedPort: Int?
+    private var downloadURLs: [ObjectIdentifier: URL] = [:]
 
     init(toolbar: NSView, passwordProvider: @escaping () -> String) {
         self.passwordProvider = passwordProvider
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
         web = WKWebView(frame: .zero, configuration: config)
-        window = NSWindow(
+        window = EditingWindow(
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 420),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
             backing: .buffered, defer: false)
@@ -28,6 +29,7 @@ final class PadWindowController: NSObject, WKNavigationDelegate, NSWindowDelegat
         if !window.setFrameUsingName("PadWindow") { window.center() }
         window.setFrameAutosaveName("PadWindow")
         web.navigationDelegate = self
+        web.uiDelegate = self
     }
 
     var isVisible: Bool { window.isVisible }
@@ -86,13 +88,90 @@ final class PadWindowController: NSObject, WKNavigationDelegate, NSWindowDelegat
     // The app knows the password it gave the server, so answer the Basic Auth challenge itself.
     func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
                  completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
+        let (disposition, credential) = answer(challenge)
+        completionHandler(disposition, credential)
+    }
+
+    private func answer(_ challenge: URLAuthenticationChallenge) -> (URLSession.AuthChallengeDisposition, URLCredential?) {
         let space = challenge.protectionSpace
         if space.authenticationMethod == NSURLAuthenticationMethodHTTPBasic,
            space.host == "127.0.0.1", challenge.previousFailureCount == 0 {
-            completionHandler(.useCredential, URLCredential(user: "lanpad", password: passwordProvider(), persistence: .forSession))
-        } else {
-            completionHandler(.performDefaultHandling, nil)
+            return (.useCredential, URLCredential(user: "lanpad", password: passwordProvider(), persistence: .forSession))
         }
+        return (.performDefaultHandling, nil)
+    }
+
+    // MARK: Shared files
+
+    /// The page's Add files… button.
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        let panel = NSOpenPanel()
+        panel.allowsMultipleSelection = parameters.allowsMultipleSelection
+        panel.canChooseDirectories = false
+        panel.prompt = "Share"
+        panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
+    }
+
+    // Shared files are served as attachments; save them instead of navigating away from the pad.
+    func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction) async -> WKNavigationActionPolicy {
+        action.shouldPerformDownload ? .download : .allow
+    }
+
+    func webView(_ webView: WKWebView, decidePolicyFor response: WKNavigationResponse) async -> WKNavigationResponsePolicy {
+        let attachment = (response.response as? HTTPURLResponse)?
+            .value(forHTTPHeaderField: "Content-Disposition")?.lowercased().hasPrefix("attachment") ?? false
+        return attachment || !response.canShowMIMEType ? .download : .allow
+    }
+
+    func webView(_ webView: WKWebView, navigationAction: WKNavigationAction, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func webView(_ webView: WKWebView, navigationResponse: WKNavigationResponse, didBecome download: WKDownload) {
+        download.delegate = self
+    }
+
+    func download(_ download: WKDownload, decideDestinationUsing response: URLResponse,
+                  suggestedFilename: String) async -> URL? {
+        let dir = FileManager.default.urls(for: .downloadsDirectory, in: .userDomainMask)[0]
+        // Off the main thread: the first touch of ~/Downloads waits on macOS's privacy
+        // prompt, and the window should stay usable while it's up.
+        let url = await Task.detached { Self.unusedURL(in: dir, for: suggestedFilename) }.value
+        downloadURLs[ObjectIdentifier(download)] = url
+        return url
+    }
+
+    func download(_ download: WKDownload, didReceive challenge: URLAuthenticationChallenge) async
+        -> (URLSession.AuthChallengeDisposition, URLCredential?) {
+        answer(challenge)
+    }
+
+    func downloadDidFinish(_ download: WKDownload) {
+        guard let url = downloadURLs.removeValue(forKey: ObjectIdentifier(download)) else { return }
+        // Same signal Safari sends: bounces the Downloads stack in the Dock.
+        DistributedNotificationCenter.default().post(name: .init("com.apple.DownloadFileFinished"), object: url.path)
+    }
+
+    func download(_ download: WKDownload, didFailWithError error: Error, resumeData: Data?) {
+        downloadURLs.removeValue(forKey: ObjectIdentifier(download))
+        let a = NSAlert()
+        a.messageText = "Couldn't download the file"
+        a.informativeText = error.localizedDescription
+        a.beginSheetModal(for: window)
+    }
+
+    /// "name.txt", then "name 2.txt", "name 3.txt"… like Safari and Finder.
+    nonisolated static func unusedURL(in dir: URL, for filename: String) -> URL {
+        let name = filename.isEmpty ? "file" : filename
+        let ext = (name as NSString).pathExtension, stem = (name as NSString).deletingPathExtension
+        var url = dir.appendingPathComponent(name)
+        var n = 2
+        while FileManager.default.fileExists(atPath: url.path) {
+            url = dir.appendingPathComponent(ext.isEmpty ? "\(stem) \(n)" : "\(stem) \(n).\(ext)")
+            n += 1
+        }
+        return url
     }
 
     func webView(_ webView: WKWebView, didFailProvisionalNavigation navigation: WKNavigation!, withError error: Error) {

@@ -60,6 +60,10 @@ func main() {
 	file := flag.String("file", filepath.Join(home, ".lanpad.txt"), "file the pad is saved to")
 	password := flag.String("password", os.Getenv("LANPAD_PASSWORD"),
 		"require this password in the browser (default $LANPAD_PASSWORD; empty = no password)")
+	filesDir := flag.String("files-dir", filepath.Join(home, ".lanpad-files"), "folder shared files are staged in")
+	maxFileMB := flag.Int64("max-file-mb", 1024, "largest file that can be shared, in MB")
+	maxTotalMB := flag.Int64("max-total-mb", 4096, "total size of all shared files, in MB")
+	keepFiles := flag.Duration("keep-files", 24*time.Hour, "remove shared files after this long (0 = keep until removed)")
 	open := flag.Bool("open", false, "open the pad in this machine's default browser after starting")
 	supervised := flag.Bool("supervised", false,
 		"for the macOS companion: print JSON events on stdout and exit when stdin closes")
@@ -76,6 +80,16 @@ func main() {
 		log.Fatalf("read %s: %v", *file, err)
 	}
 
+	fs, err := newFileStore(*filesDir, *maxFileMB<<20, *maxTotalMB<<20, *keepFiles)
+	if err != nil {
+		log.Fatalf("files folder %s: %v", *filesDir, err)
+	}
+	go func() {
+		for range time.Tick(time.Minute) {
+			fs.expire()
+		}
+	}()
+
 	addr := net.JoinHostPort(*bind, fmt.Sprint(*port))
 	ln, err := net.Listen("tcp", addr)
 	if err != nil {
@@ -91,12 +105,12 @@ func main() {
 	}
 	actualPort := ln.Addr().(*net.TCPAddr).Port
 
-	srv := &http.Server{Handler: newHandler(p, *password), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: newHandler(p, fs, *password), ReadHeaderTimeout: 10 * time.Second}
 
 	if *supervised {
 		emit(map[string]any{
 			"event": "ready", "version": version, "port": actualPort, "bind": *bind,
-			"file": *file, "password": *password != "",
+			"file": *file, "filesDir": *filesDir, "password": *password != "",
 		})
 		// The companion holds our stdin open; EOF means it quit or crashed, so don't outlive it.
 		go func() {
@@ -106,7 +120,7 @@ func main() {
 		log.Fatal(srv.Serve(ln))
 	}
 
-	fmt.Printf("LANning Pad %s, saving to %s\n", version, *file)
+	fmt.Printf("LANning Pad %s, saving to %s (shared files in %s)\n", version, *file, *filesDir)
 	if *bind == "0.0.0.0" {
 		for _, ip := range lanAddrs() {
 			fmt.Printf("  http://%s:%d\n", ip, actualPort)

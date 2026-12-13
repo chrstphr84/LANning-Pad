@@ -15,9 +15,19 @@ lanpad -open           # also open the pad in this machine's browser
 lanpad -password 'correct horse'
 LANPAD_PASSWORD='correct horse' lanpad
 lanpad -version
+lanpad -keep-files 0   # keep shared files until removed (default: 24h)
 ```
 
 On first launch, macOS asks whether to allow incoming connections. Click **Allow**.
+
+## Shared files
+
+Drag files onto the pad, or use **Add files…** (the way to do it on a phone). They appear under **Shared files** on every device once fully uploaded, with **Download** and **Remove**. Removing a file removes it for everyone, so it asks for a second click. Dragging text still drops it into the pad as text.
+
+- Files are stored in `~/.lanpad-files` (`-files-dir`), separate from the pad text and from your own folders. They're saved under random names. The original name is only shown and used for downloads, so a file's name can't write anywhere else on the host.
+- Limits: 1 GB per file (`-max-file-mb`) and 4 GB in total (`-max-total-mb`). Files are removed after 24 hours (`-keep-files`, `0` keeps them until removed). Interrupted uploads are deleted.
+- Folders can't be shared directly. Zip them first.
+- Shared files use the same password as the pad. Like the text, they travel unencrypted over plain HTTP, so share only what's fine on your network.
 
 ## macOS menu bar app (optional)
 
@@ -29,6 +39,7 @@ On first launch, macOS asks whether to allow incoming connections. Click **Allow
 - If the port is already taken, for example by a `lanpad` you started in a Terminal window you can't find, choose **Stop Other Server…**. The app shows which process holds the port and asks before stopping it, then starts sharing. It only sees your own processes, and it won't force-quit a program that isn't a LANning Pad server.
 - **Stop Sharing** stops the server. Quitting the app also stops it, and so does the app crashing.
 - The pad window has its own toolbar with the sharing status, **Start/Stop Sharing**, **Copy LAN Link**, **Show QR Code**, and a **⋯** menu for the rest. On a MacBook with a full menu bar, macOS can hide the app's icon behind the camera notch, so everything works from the window too. To bring the icon back, ⌘-drag it further right, or remove a few other menu bar items.
+- In the pad window, **Add files…** opens a file picker, and **Download** saves to your Downloads folder. The first download makes macOS ask whether LANning Pad may use the Downloads folder.
 - **Settings:** port, **This Mac only**, the pad file, password, start sharing when the app opens, and an opt-in **Start at login**.
 
 Build it with `make app` (needs Xcode 16 or later) and install it with `make install-app`, or copy `dist/LANning Pad.app` to `/Applications` yourself. The app is ad-hoc signed, so on another Mac, right-click it and choose **Open** the first time. The first time sharing starts, macOS asks whether `lanpad` may accept incoming connections. Click **Allow**, or other devices can't connect.

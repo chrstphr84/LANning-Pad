@@ -9,7 +9,7 @@ PREFIX  ?= /usr/local
 test:
 	go vet ./...
 	go test ./...
-	node --test test/pad.test.js
+	node --test test/pad.test.js test/files.test.js
 
 # Binary for this machine.
 build:

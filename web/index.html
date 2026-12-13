@@ -6,12 +6,12 @@
 <title>LANning Pad</title>
 <style>
   :root {
-    --bg: #fff; --fg: #1d1d1f; --muted: #6e6e73; --bar: rgba(255,255,255,.88);
+    --bg: #fff; --fg: #1d1d1f; --muted: #6e6e73;
     --line: #d2d2d7; --warn-bg: #fff4e5; --warn-fg: #7a4a00; --err: #b3261e; --btn: #f2f2f4;
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #1c1c1e; --fg: #f2f2f7; --muted: #98989f; --bar: rgba(28,28,30,.88);
+      --bg: #1c1c1e; --fg: #f2f2f7; --muted: #98989f;
       --line: #3a3a3c; --warn-bg: #3a2a10; --warn-fg: #ffd08a; --err: #ff6b60; --btn: #2c2c2e;
     }
   }
@@ -19,13 +19,32 @@
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg) }
   body { display: flex; flex-direction: column; font: 13px -apple-system, system-ui, sans-serif }
   textarea {
-    flex: 1; width: 100%; resize: none; border: 0; outline: 0; padding: 12px 12px 40px;
+    flex: 1; min-height: 0; width: 100%; resize: none; border: 0; outline: 0; padding: 12px;
     background: var(--bg); color: var(--fg); font: 13px/1.45 ui-monospace, Menlo, monospace;
   }
   #bar {
-    position: fixed; right: 10px; bottom: 10px; display: flex; gap: 8px; align-items: center;
-    padding: 4px 6px 4px 10px; border: 1px solid var(--line); border-radius: 8px;
-    background: var(--bar); backdrop-filter: blur(8px); color: var(--muted);
+    display: flex; gap: 8px; align-items: center; padding: 5px 8px;
+    border-top: 1px solid var(--line); color: var(--muted);
+  }
+  #status { margin-left: auto; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  #files { max-height: 35vh; overflow: auto; border-top: 1px solid var(--line) }
+  #files h2 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 6px 12px 2px; text-transform: uppercase; letter-spacing: .04em }
+  #files ul { list-style: none; margin: 0; padding: 0 0 4px }
+  #files li { display: flex; gap: 8px; align-items: center; padding: 3px 8px 3px 12px; min-height: 30px }
+  #files li:hover { background: var(--btn) }
+  .name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+  .meta { color: var(--muted); white-space: nowrap }
+  .err { color: var(--err); flex-basis: 100%; padding-left: 0 }
+  li.failed { flex-wrap: wrap }
+  progress { width: 90px }
+  a.btn { font: inherit; color: var(--fg); background: var(--btn); border: 1px solid var(--line);
+    border-radius: 6px; padding: 3px 9px; text-decoration: none }
+  a.btn:focus-visible { outline: 2px solid #0a84ff; outline-offset: 1px }
+  button.danger { color: var(--err) }
+  #drop {
+    position: fixed; inset: 8px; display: grid; place-items: center; pointer-events: none;
+    border: 2px dashed #0a84ff; border-radius: 12px; background: color-mix(in srgb, var(--bg) 85%, #0a84ff);
+    font-size: 16px; color: var(--fg);
   }
   #status[data-state="unsaved"], #status[data-state="offline"] { color: var(--err) }
   button {
@@ -48,13 +67,22 @@
 </div>
 <textarea id="t" aria-label="Shared text" spellcheck="false" autocapitalize="off" autocomplete="off"
   readonly placeholder="Connecting to host…"></textarea>
+<section id="files" aria-label="Shared files" hidden>
+  <h2>Shared files</h2>
+  <ul id="uploads"></ul>
+  <ul id="list"></ul>
+</section>
 <div id="bar">
+  <button id="add">Add files…</button>
+  <input id="picker" type="file" multiple hidden>
   <span id="status" role="status" aria-live="polite">Connecting…</span>
   <button id="retry" hidden>Retry</button>
   <button id="copy">Copy text</button>
 </div>
+<div id="drop" hidden>Drop to share with your other devices</div>
 
 <script src="/pad.js"></script>
+<script src="/files.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const t = $('t'), statusEl = $('status');
@@ -121,11 +149,94 @@ async function copyText() {
   say(ok ? 'Copied' : 'Text selected — press ⌘C or Ctrl+C', ok ? 2500 : 5000);
 }
 
+// ---- Shared files ----
+const files = createFiles({
+  api: location.origin + '/files',
+  fetch: (u, opts) => fetch(u, { cache: 'no-store', ...opts }),
+  xhr: () => new XMLHttpRequest(),
+  onChange: renderFiles,
+  setTimeout: (f, ms) => setTimeout(f, ms),
+  clearTimeout: id => clearTimeout(id),
+});
+const armed = new Map(); // id -> timer while "Remove?" waits for a second click
+
+function el(tag, props = {}, ...kids) {
+  const e = Object.assign(document.createElement(tag), props);
+  e.append(...kids);
+  return e;
+}
+
+function renderFiles(st) {
+  $('files').hidden = st.files.length === 0 && st.uploads.length === 0;
+  $('uploads').replaceChildren(...st.uploads.map(u => {
+    const li = el('li', { className: u.state === 'failed' ? 'failed' : '' },
+      el('span', { className: 'name', textContent: u.name, title: u.name }));
+    if (u.state === 'failed') {
+      li.append(el('span', { className: 'meta', textContent: formatSize(u.size) }));
+      if (u.canRetry) li.append(el('button', { textContent: 'Retry', onclick: () => files.retry(u.key) }));
+      li.append(el('button', { textContent: 'Dismiss', onclick: () => files.dismiss(u.key) }),
+        el('span', { className: 'err', textContent: u.error, role: 'alert' }));
+    } else {
+      const label = u.state === 'queued' ? 'Waiting…' : `${formatSize(u.loaded)} of ${formatSize(u.size)}`;
+      li.append(el('progress', { max: u.size || 1, value: u.state === 'queued' ? 0 : u.loaded, ariaLabel: `Uploading ${u.name}` }),
+        el('span', { className: 'meta', textContent: label }),
+        el('button', { textContent: 'Cancel', onclick: () => files.dismiss(u.key) }));
+    }
+    return li;
+  }));
+  $('list').replaceChildren(...st.files.slice().reverse().map(f => {
+    const rm = el('button', { textContent: armed.has(f.id) ? 'Remove for everyone?' : 'Remove',
+      className: armed.has(f.id) ? 'danger' : '', title: 'Removes it from every device' });
+    rm.onclick = async () => {
+      if (!armed.has(f.id)) {
+        armed.set(f.id, setTimeout(() => { armed.delete(f.id); files.refresh(); }, 3000));
+        return renderFiles(st);
+      }
+      clearTimeout(armed.get(f.id));
+      armed.delete(f.id);
+      if (!(await files.remove(f.id))) say("Couldn't remove the file — try again", 4000);
+    };
+    return el('li', {},
+      el('span', { className: 'name', textContent: f.name, title: f.name }),
+      el('span', { className: 'meta', textContent: formatSize(f.size) }),
+      el('a', { className: 'btn', href: files.downloadURL(f.id), download: f.name, textContent: 'Download' }),
+      rm);
+  }));
+}
+
+function share(list) {
+  if (list.length) files.add(list);
+}
+
+$('add').addEventListener('click', () => $('picker').click());
+$('picker').addEventListener('change', e => { share([...e.target.files]); e.target.value = ''; });
+
+// Only file drags get the drop target; dragging text still drops into the pad as text.
+const hasFiles = e => [...(e.dataTransfer?.types || [])].includes('Files');
+let dragDepth = 0;
+addEventListener('dragenter', e => { if (hasFiles(e)) { dragDepth++; $('drop').hidden = false; } });
+addEventListener('dragleave', e => { if (hasFiles(e) && --dragDepth <= 0) { dragDepth = 0; $('drop').hidden = true; } });
+addEventListener('dragover', e => { if (hasFiles(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+addEventListener('drop', e => {
+  if (!hasFiles(e)) return;
+  e.preventDefault();
+  dragDepth = 0;
+  $('drop').hidden = true;
+  const items = [...e.dataTransfer.items].filter(i => i.kind === 'file');
+  share(items.map(i => {
+    const f = i.getAsFile();
+    const entry = i.webkitGetAsEntry?.();
+    if (entry?.isDirectory) return { name: entry.name, size: 0, isFolder: true };
+    return f;
+  }).filter(Boolean));
+});
+
 t.addEventListener('input', () => sync.edited());
 $('copy').addEventListener('click', copyText);
 $('retry').addEventListener('click', () => sync.retryNow());
 $('keep').addEventListener('click', () => sync.keepMine());
 $('load').addEventListener('click', () => sync.loadHost());
 sync.start();
+files.start();
 </script>
 </html>

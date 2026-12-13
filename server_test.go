@@ -22,7 +22,11 @@ func newTestServer(t *testing.T, initial, password string) (*httptest.Server, st
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(newHandler(p, password))
+	fs, err := newFileStore(filepath.Join(t.TempDir(), "files"), 1<<20, 4<<20, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	srv := httptest.NewServer(newHandler(p, fs, password))
 	t.Cleanup(srv.Close)
 	return srv, store
 }

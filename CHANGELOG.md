@@ -4,6 +4,18 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.6.0] - 2026-12-13
+
+### Added
+- Shared files: drop files on the pad or use **Add files…**, from any device. Uploads show progress and can be canceled. Finished files appear in a **Shared files** list on every device, with **Download** and **Remove**.
+- Files are stored in their own folder (`-files-dir`, default `~/.lanpad-files`) under server-generated IDs, so uploaded names never choose a path on the host. Downloads always save as attachments and are never shown as pages.
+- Limits per file and in total (`-max-file-mb`, `-max-total-mb`) are checked before any bytes are sent. Files expire after `-keep-files` (default 24 hours). Interrupted uploads are cleaned up right away and again at startup.
+- Upload errors say what to do: too big, not enough room (with Retry once space is freed), connection lost (Retry), and folders (zip them first).
+- The Mac app's pad window supports **Add files…** with a file picker, and saves downloads to the Downloads folder, renaming instead of overwriting.
+
+### Changed
+- The pad's status, Retry and Copy text moved into a slim footer, together with **Add files…**, so they no longer cover the text or the file list.
+
 ## [0.5.0] - 2026-12-13
 
 ### Added
@@ -64,7 +76,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.5.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.6.0...HEAD
+[0.6.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.1...v0.5.0
 [0.4.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.3.0...v0.4.0
