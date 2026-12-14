@@ -16,11 +16,11 @@ final class AppModel {
     init() {
         server = ServerController(settings: settings)
         server.onStateChange = { [weak self] in self?.serverStateChanged() }
-        HotKeyCenter.shared.action = { [weak self] in self?.showPad() }
+        ShortcutMonitor.shared.action = { [weak self] in self?.showPad() }
     }
 
     func launch() {
-        HotKeyCenter.shared.register(settings.hotKey)
+        ShortcutMonitor.shared.register(settings.shortcut)
         if settings.startSharingAtLaunch { server.start() }
         if settings.showPadAtLaunch { showPad() }
     }

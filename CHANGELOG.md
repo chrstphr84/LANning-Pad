@@ -4,6 +4,19 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-12-13
+
+### Added
+- Mac app: the Show Pad shortcut gets a trigger menu beside it: **Press**, **Double-tap**, **Triple-tap** or **Long press**.
+- Shortcuts can be modifier keys alone, such as double-tapping ⌘ or holding right ⌥. Taps only count when nothing else is pressed, so ⌘C never counts as a tap of ⌘.
+- **Left and right keys are different** makes only the side you recorded count, such as right ⌥.
+- Shortcuts other than a plain press need Input Monitoring. Settings says so and offers **Allow…**, and the app picks up the permission once it's granted.
+- Unit tests for shortcut detection (`swift test --package-path macos`, also run by `make test`).
+
+### Changed
+- Settings is split into **Sharing** and **General** tabs.
+- The saved shortcut moves to a new format. A shortcut saved by an earlier version carries over.
+
 ## [0.7.0] - 2026-12-13
 
 ### Added
@@ -88,7 +101,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.7.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.0...HEAD
+[0.8.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.5.0...v0.6.0
 [0.5.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.1...v0.5.0

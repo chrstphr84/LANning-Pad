@@ -54,6 +54,16 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        TabView {
+            sharingTab.tabItem { Label("Sharing", systemImage: "antenna.radiowaves.left.and.right") }
+            generalTab.tabItem { Label("General", systemImage: "gearshape") }
+        }
+        // A grouped Form scrolls, so it has no height of its own; without one the window collapses to its title bar.
+        .frame(width: 500, height: 720)
+        .onAppear(perform: refreshLoginNote)
+    }
+
+    private var sharingTab: some View {
         Form {
             Section("Sharing") {
                 TextField("Port", value: $port, format: .number.grouping(.never))
@@ -98,6 +108,12 @@ struct SettingsView: View {
                     .disabled(!dirty || problem != nil)
                     .keyboardShortcut(.defaultAction)
             }
+        }
+        .formStyle(.grouped)
+    }
+
+    private var generalTab: some View {
+        Form {
             Section("App") {
                 Toggle("Start sharing when the app opens", isOn: $settings.startSharingAtLaunch)
                 Toggle("Show the pad window when the app opens", isOn: $settings.showPadAtLaunch)
@@ -110,15 +126,19 @@ struct SettingsView: View {
                         }
                     }
                 }
-                LabeledContent("Show Pad shortcut") {
-                    HotKeyRecorder(combo: $settings.hotKey)
+            }
+            Section {
+                LabeledContent("Show Pad") {
+                    ShortcutRecorder(shortcut: $settings.shortcut)
                 }
+            } header: {
+                Text("Shortcut")
+            } footer: {
+                Text("Click the shortcut, then press keys: a combination such as ⌃⌥⌘L, or modifier keys alone. Choose how to trigger it from the menu: press, double-tap, triple-tap or long press. Esc cancels, Delete clears.")
+                    .foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)
-        // A grouped Form scrolls, so it has no height of its own; without one the window collapses to its title bar.
-        .frame(width: 480, height: 700)
-        .onAppear(perform: refreshLoginNote)
     }
 
     private func apply() {

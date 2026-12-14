@@ -48,7 +48,7 @@ struct MenuContent: View {
             Text("Browse Folder: \((folder as NSString).lastPathComponent) (read-only)")
         }
         Divider()
-        Button("Show Pad" + (model.settings.hotKey.map { "  \($0.display)" } ?? "")) { model.showPad() }
+        Button("Show Pad" + (model.settings.shortcut.map { "  \($0.summary)" } ?? "")) { model.showPad() }
         Button("Open in Browser") { model.openInBrowser() }
             .disabled(!model.server.isRunning)
         if model.server.browsing != nil {

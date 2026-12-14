@@ -1,5 +1,6 @@
 import Foundation
 import Observation
+import ShortcutCore
 
 /// Host settings, stored locally. The password is kept in its own owner-only file, not in defaults.
 @MainActor @Observable
@@ -17,8 +18,9 @@ final class AppSettings {
     var browseHidden: Bool { didSet { d.set(browseHidden, forKey: "browseHidden") } }
     /// BSD name (en0, en7, utun3…) of the interface whose address goes in links and QR codes.
     var preferredInterface: String? { didSet { d.set(preferredInterface, forKey: "preferredInterface") } }
-    var hotKey: HotKeyCombo? {
-        didSet { d.set(hotKey.flatMap { try? JSONEncoder().encode($0) }, forKey: "hotKey") }
+    /// The Show Pad shortcut. Saved as "shortcut"; "hotKey" is the pre-0.8.0 format, read once.
+    var shortcut: Shortcut? {
+        didSet { d.set(shortcut.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: "shortcut") }
     }
 
     init() {
@@ -42,10 +44,15 @@ final class AppSettings {
         browseFolder = d.string(forKey: "browseFolder") ?? ""
         browseHidden = d.bool(forKey: "browseHidden")
         preferredInterface = d.string(forKey: "preferredInterface")
-        if d.object(forKey: "hotKey") == nil {
-            hotKey = .defaultShowPad
+        if let data = d.data(forKey: "shortcut") {
+            shortcut = try? JSONDecoder().decode(Shortcut.self, from: data) // empty data = cleared
+        } else if d.object(forKey: "hotKey") != nil {
+            shortcut = d.data(forKey: "hotKey").flatMap(Shortcut.migrating(legacy:))
+            // didSet doesn't run in init, so save the converted value before dropping the old one.
+            d.set(shortcut.flatMap { try? JSONEncoder().encode($0) } ?? Data(), forKey: "shortcut")
+            d.removeObject(forKey: "hotKey")
         } else {
-            hotKey = d.data(forKey: "hotKey").flatMap { try? JSONDecoder().decode(HotKeyCombo.self, from: $0) }
+            shortcut = .defaultShowPad
         }
     }
 
