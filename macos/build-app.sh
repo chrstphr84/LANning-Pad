@@ -29,8 +29,14 @@ for s in 16 32 128 256 512; do
 done
 iconutil -c icns "$ICONSET" -o "$APP/Contents/Resources/AppIcon.icns"
 
-# Ad-hoc signatures: inner executable first, then the bundle.
-codesign --force --sign - "$APP/Contents/MacOS/lanpad"
-codesign --force --sign - "$APP"
+# Sign the inner executable first, then the bundle. With a stable identity (see
+# macos/make-signing-cert.sh), macOS keeps permissions such as Input Monitoring across
+# updates; an ad-hoc signature changes with every build, so they have to be granted again.
+IDENTITY=${LANPAD_SIGN_IDENTITY:-}
+if [ -z "$IDENTITY" ] && security find-identity -p codesigning 2>/dev/null | grep -q '"LANning Pad Local Signing"'; then
+	IDENTITY="LANning Pad Local Signing"
+fi
+codesign --force --sign "${IDENTITY:--}" "$APP/Contents/MacOS/lanpad"
+codesign --force --sign "${IDENTITY:--}" "$APP"
 codesign --verify --deep --strict "$APP"
-echo "Built $APP ($VERSION)"
+echo "Built $APP ($VERSION, signed ${IDENTITY:-ad-hoc})"

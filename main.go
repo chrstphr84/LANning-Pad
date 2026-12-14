@@ -2,6 +2,7 @@
 package main
 
 import (
+	"context"
 	_ "embed"
 	"encoding/json"
 	"errors"
@@ -71,6 +72,7 @@ Examples:
   lanpad -browse ~/Builds                 also list ~/Builds read-only at /browse/
   lanpad -idle-timeout 30m -max-duration 4h
                                           stop after 30 min unused, or 4 hours at most
+  lanpad -update                          install the latest release over this binary
 
 The pad uses plain HTTP: text, files and the password travel unencrypted, so use it
 on networks you trust. Full manual: https://github.com/chrstphr84/lanning-pad/blob/main/MANUAL.md
@@ -103,10 +105,23 @@ func main() {
 	supervised := flag.Bool("supervised", false,
 		"for the macOS companion: print JSON events on stdout and exit when stdin closes")
 	showVersion := flag.Bool("version", false, "print version and exit")
+	update := flag.Bool("update", false, "download the latest release from GitHub and replace this binary, then exit")
+	checkUpdate := flag.Bool("check-update", false, "say whether a newer release is available, then exit")
 	flag.Parse()
 
 	if *showVersion {
 		fmt.Println("lanpad", version)
+		return
+	}
+	if *update || *checkUpdate {
+		u, err := newUpdater(os.Stdout)
+		if err == nil {
+			err = u.run(context.Background(), !*update)
+		}
+		if err != nil {
+			fmt.Fprintln(os.Stderr, "lanpad:", err)
+			os.Exit(1)
+		}
 		return
 	}
 

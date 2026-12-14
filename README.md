@@ -23,6 +23,7 @@ lanpad -browse ~/Builds # also share this folder read-only at /browse/
 lanpad -idle-timeout 30m # stop after 30 minutes with nothing edited, shared or downloaded
 lanpad -max-duration 4h  # stop 4 hours after starting
 lanpad --help          # every option, with examples
+lanpad -update         # replace this binary with the latest release
 ```
 
 While it runs, `lanpad` prints a line when a device connects: its IP address, device type and browser, and hostname and MAC address when the network provides them (`-quiet` turns this off).
@@ -86,6 +87,7 @@ The current version is in `VERSION`, and changes are recorded in `CHANGELOG.md`.
 1. Move the `[Unreleased]` changelog entries under a new version heading and update the compare links at the bottom.
 2. Update `VERSION` to match.
 3. Commit, then tag and push: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
+4. `make publish-release` creates the GitHub release that the app's **Check for Updates…** and `lanpad -update` install from.
 
 ## Build
 
@@ -97,7 +99,15 @@ make app       # dist/LANning Pad.app: menu bar app with the server bundled (nee
 make build     # bin/lanpad for this machine
 make mac       # dist/lanpad-macos (universal: Apple silicon + Intel, ad-hoc signed)
 make all       # mac + Linux amd64/arm64 + Windows amd64 in dist/
+make install-app    # quits the app, replaces /Applications/LANning Pad.app, reopens it
 sudo make install   # copies bin/lanpad to /usr/local/bin
+make release-assets # dist/LANning-Pad.zip plus every lanpad binary
+make publish-release # GitHub release for the pushed VERSION tag, notes from CHANGELOG.md
+```
+
+`macos/make-signing-cert.sh` creates a local signing identity once. Builds signed with it keep macOS permissions such as Input Monitoring across updates; ad-hoc builds don't.
+
+```
 ```
 
 A binary copied to another Mac by download or AirDrop gets quarantined by Gatekeeper. Clear the quarantine with `xattr -d com.apple.quarantine lanpad`. Copying with `scp` or a USB drive doesn't add the quarantine.

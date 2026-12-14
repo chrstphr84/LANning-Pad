@@ -3,7 +3,7 @@ LDFLAGS := -s -w
 GOBUILD := CGO_ENABLED=0 go build -trimpath -ldflags "$(LDFLAGS)"
 PREFIX  ?= /usr/local
 
-.PHONY: build all mac app clean install install-app test
+.PHONY: build all mac app clean install install-app test release-assets publish-release
 
 # Go server tests plus the page's sync-engine tests (needs Node 20+).
 test:
@@ -33,9 +33,17 @@ mac:
 app:
 	macos/build-app.sh
 
+# Quits the running app, replaces the copy in /Applications, and reopens it if it was running.
 install-app: app
-	rm -rf "/Applications/LANning Pad.app"
-	cp -R "dist/LANning Pad.app" /Applications/
+	macos/install-app.sh
+
+# Everything a GitHub release carries, in dist/: the zipped app plus lanpad for each platform.
+release-assets: all app
+	cd dist && rm -f LANning-Pad.zip && ditto -c -k --keepParent "LANning Pad.app" LANning-Pad.zip
+
+# Creates the GitHub release for the current VERSION tag with the assets and changelog notes.
+publish-release: release-assets
+	macos/publish-release.sh
 
 install: build
 	install -m 0755 bin/lanpad $(PREFIX)/bin/lanpad

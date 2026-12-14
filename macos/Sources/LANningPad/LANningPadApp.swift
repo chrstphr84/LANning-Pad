@@ -71,6 +71,7 @@ struct MenuContent: View {
         }
         Divider()
         Button("About LANning Pad") { model.showAbout() }
+        Button("Check for Updates…") { model.checkForUpdates() }
         Button("Settings…") { model.showSettings() }
             .keyboardShortcut(",")
         Button("Quit LANning Pad") { model.quit() }

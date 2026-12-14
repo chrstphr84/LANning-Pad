@@ -157,6 +157,16 @@ struct SettingsView: View {
                     .onChange(of: settings.showDockIcon) { model.applyWindowSettings() }
                 Toggle("Show connected devices (IP address, hostname, MAC)", isOn: $settings.showDevices)
             }
+            Section("Updates") {
+                Toggle("Check for updates automatically", isOn: Binding(get: { model.updater.automatic },
+                                                                       set: { model.updater.automatic = $0 }))
+                HStack {
+                    Text(model.updater.statusText).foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Check Now") { model.checkForUpdates() }
+                        .disabled(model.updater.status == .checking || model.updater.status == .downloading)
+                }
+            }
             Section {
                 ShortcutRecorder(title: "Show Pad", shortcut: $settings.shortcut)
             } header: {

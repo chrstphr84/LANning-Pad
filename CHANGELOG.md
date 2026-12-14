@@ -4,6 +4,16 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-13
+
+### Added
+- **Check for Updates…** in the menu, the pad window's ⋯ menu and Settings › General. It finds the latest GitHub release, shows its notes, and installs it over this copy, then relaunches. It also checks automatically once a day; a setting turns that off.
+- Opened from outside Applications, the app offers to move itself there. If an older copy is in Applications, it quits that copy and replaces it.
+- `lanpad -update` replaces the binary with the latest release, and `lanpad -check-update` only reports. Downloads are accepted only from GitHub's hosts.
+- `make install-app` quits the running app, replaces the copy in Applications, and reopens it. Before, it deleted the app while it was running.
+- `make release-assets` and `make publish-release` build and publish a GitHub release with the zipped app and every `lanpad` binary.
+- `macos/make-signing-cert.sh` creates a local signing identity. Builds signed with it keep Input Monitoring and other permissions across updates.
+
 ## [0.10.0] - 2026-12-13
 
 ### Added
@@ -138,7 +148,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.10.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.11.0...HEAD
+[0.11.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.0...v0.8.1

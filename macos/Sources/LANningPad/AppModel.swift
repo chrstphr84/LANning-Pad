@@ -8,6 +8,7 @@ final class AppModel {
     let settings = AppSettings()
     let network = NetworkMonitor()
     let server: ServerController
+    let updater = Updater()
 
     @ObservationIgnored private var pad: PadWindowController?
     @ObservationIgnored private var qrWindow: NSWindow?
@@ -25,10 +26,17 @@ final class AppModel {
     }
 
     func launch() {
+        // Before sharing starts, so a copy being replaced in Applications can give up the port.
+        MoveToApplications.offerIfNeeded()
         applyWindowSettings()
         ShortcutMonitor.shared.register(settings.shortcut)
         if settings.startSharingAtLaunch { server.start() }
         if settings.showPadAtLaunch { showPad() }
+        updater.checkInBackgroundIfDue()
+    }
+
+    func checkForUpdates() {
+        Task { await updater.check(userInitiated: true) }
     }
 
     // MARK: State for the menu and windows

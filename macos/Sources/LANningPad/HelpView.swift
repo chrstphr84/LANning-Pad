@@ -23,6 +23,9 @@ struct HelpView: View {
             Section("Shortcut") {
                 topic("Show Pad", "Settings › General. A plain key combination works right away. Double-tap, triple-tap, long press, modifier-only and left/right shortcuts need Input Monitoring. After updating the app, if such a shortcut stops working, remove LANning Pad in System Settings › Privacy & Security › Input Monitoring and allow it again.")
             }
+            Section("Updates") {
+                topic("Check for Updates", "In the menu, or Settings › General. Installs the new version over this one and reopens it. After an update, a shortcut that needs Input Monitoring may need it allowed again.")
+            }
             Section("Command Line") {
                 topic("lanpad", "The same server without the app: run lanpad --help in Terminal for every option. The app and lanpad shouldn't use the same port at once.")
             }

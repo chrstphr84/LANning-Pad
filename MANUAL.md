@@ -14,6 +14,7 @@ Don't run both on the same port at once.
 - [Browse Folder](#browse-folder)
 - [Keeping it private](#keeping-it-private)
 - [The Mac app](#the-mac-app)
+- [Installing and updating](#installing-and-updating)
 - [The command-line tool](#the-command-line-tool)
 - [Troubleshooting](#troubleshooting)
 
@@ -55,7 +56,7 @@ The pad uses plain HTTP: text, files and the password travel unencrypted. Use it
 
 ## The Mac app
 
-Install it by copying `LANning Pad.app` to Applications, or with `make install-app` from the source folder. The first time sharing starts, macOS asks whether `lanpad` may accept incoming connections. Click **Allow**, or other devices can't connect.
+See [Installing and updating](#installing-and-updating). The first time sharing starts, macOS asks whether `lanpad` may accept incoming connections. Click **Allow**, or other devices can't connect.
 
 ### Menu bar and pad window
 
@@ -122,6 +123,33 @@ The app is signed without an Apple Developer certificate, so macOS treats each n
 2. Quit and reopen the app.
 3. Click **Allow…** again.
 
+## Installing and updating
+
+### The Mac app
+
+Download `LANning-Pad.zip` from the [latest release](https://github.com/chrstphr84/lanning-pad/releases/latest), unzip it, and open **LANning Pad**. Because the app isn't notarized by Apple, the first open needs a right-click on the app, then **Open**, then **Open** again.
+
+If it's opened from anywhere other than Applications, the app offers to move itself there. When a copy is already in Applications, it quits that copy and replaces it, so you keep one copy and its settings.
+
+From source, `make install-app` builds the app, quits the copy in Applications if it's running, replaces it, and reopens it.
+
+**Check for Updates…** in the menu, the pad window's ⋯ menu, or **Settings › General › Updates** looks for a newer release on GitHub. If there is one, it shows the release notes and offers **Install and Relaunch**, which downloads the new version, replaces this copy in place and reopens it. The app also checks on its own once a day while **Check for updates automatically** is on. That check sends nothing about you or your devices; it reads the public release list.
+
+### Keeping permissions across updates
+
+macOS remembers permissions such as Input Monitoring for one specific signature. The app is signed without an Apple Developer certificate, so each build has a new signature, and after an update you may need to allow Input Monitoring again (see [Show Pad shortcut](#show-pad-shortcut)).
+
+When you build from source, a local signing certificate avoids this: run `macos/make-signing-cert.sh` once. It creates "LANning Pad Local Signing" in your login keychain, and every later `make app` is signed with it, so permissions carry over between your builds. It's trusted only on that Mac.
+
+### The command-line tool
+
+```
+lanpad -check-update     say whether a newer release is available
+lanpad -update           download it and replace this lanpad
+```
+
+If `lanpad` is in a folder you can't write to, such as `/usr/local/bin`, run `sudo lanpad -update`. On Windows, the old version is kept beside the new one as `lanpad.exe.old`, and is removed by the next update.
+
 ## The command-line tool
 
 `lanpad` is the same server, without the app. Run `lanpad --help` for every option. It needs no installation beyond the single binary.
@@ -138,6 +166,7 @@ lanpad -max-duration 4h                  stop 4 hours after starting
 lanpad -keep-files 0                     keep shared files until removed (default 24h)
 lanpad -quiet                            don't print a line when a device connects
 lanpad -version
+lanpad -update                           install the latest release over this binary
 ```
 
 Options can be written with one dash or two (`-open` or `--open`). Durations use Go's format: `90s`, `30m`, `4h`, `1h30m`.
@@ -159,6 +188,8 @@ Options can be written with one dash or two (`-open` or `--open`). Durations use
 | `-max-duration` | off | Stop this long after starting. |
 | `-quiet` | off | Don't print a line when a new device connects. |
 | `-version` | | Print the version and exit. |
+| `-check-update` | | Say whether a newer release is on GitHub, then exit. |
+| `-update` | | Download the latest release, replace this binary, then exit. |
 
 While it runs, `lanpad` prints a line for each device that connects, with its address, type and browser, and its hostname and MAC address when available. Press Ctrl+C to stop.
 

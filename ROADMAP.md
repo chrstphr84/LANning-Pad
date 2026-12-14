@@ -7,7 +7,7 @@
 5. **Advanced shortcuts** — done in 0.8.0: a trigger menu beside the shortcut field (**Press**, **Double-tap**, **Triple-tap**, **Long press**), modifier-only shortcuts, and left/right modifiers. Plain presses still use a Carbon hot key; the rest use a listen-only event tap, which needs Input Monitoring.
 6. **Who's connected, and when to stop** — done in 0.9.0: connected devices (IP, device, hostname, MAC) in the app and the CLI, stop after inactivity or a time limit, floating pad, Dock icon option, About, Help, `--help`, and a manual.
 7. **Appearance** — done in 0.10.0: light/dark/system, colors, opacity and blur, high contrast for the pad window, and a menu bar icon drawn from the app icon.
-8. **Install and update** — next: an installer that quits and replaces the running app, Check for Updates in the app, and `lanpad -update`.
+8. **Install and update** — done in 0.11.0: move to Applications, an installer that quits and replaces the running app, Check for Updates in the app, `lanpad -update`, and an optional local signing identity so permissions survive updates.
 
 Ideas, not scheduled:
 - Sign the app with a stable (Apple Development) identity, so macOS keeps Input Monitoring, Downloads and folder permissions across updates.
