@@ -26,6 +26,21 @@ Open the host's address (for example `http://192.168.1.10:8001`) in any browser.
 - If two devices edit at once, the second to save sees a banner and chooses **Keep my version** or **Load host copy**. Nothing is overwritten without that choice.
 - **Copy text** copies the whole pad, which is handy on a phone.
 
+### History
+
+Once the pad has gone 5 seconds without a change, the host adds its text to the end of `~/.lanpad-history.txt`, under a line with the date and time:
+
+```
+--- 2026-12-14 10:32:05 ---
+the pad's text at that moment
+```
+
+So text that was later overwritten or cleared can be found again. An unchanged or empty pad isn't recorded twice. The file keeps the last 1,000 lines, dropping the oldest entries first. Like the pad, only you can read it.
+
+- In the app: **Settings › Sharing › History** turns it off or on, sets the limit, and **Open History** opens the file.
+- On the command line: `-history-lines 5000` for a longer history, `-history-lines 0` for none, and `-history <file>` for another file.
+- Text replaced within 5 seconds of being typed or pasted isn't recorded, so typing doesn't fill the file.
+
 ## Shared files
 
 Drag files onto the pad, or use **Add files…** (on a phone, that's the way). They appear under **Shared files** on every device, with **Download** and **Remove**. Removing a file removes it for everyone, so it asks for a second click.
@@ -60,7 +75,16 @@ See [Installing and updating](#installing-and-updating). The first time sharing 
 
 ### Menu bar and pad window
 
-The menu bar icon (a small computer: screen lit while sharing, dark while stopped) opens a menu with **Show Pad**, **Open in Browser**, **Copy LAN Link**, **Show QR Code…**, **Start/Stop Sharing**, **Settings…**, **About** and **Quit**.
+The menu bar icon is a small computer with a network cable on each side, and shows what sharing is doing:
+
+| Icon | Meaning |
+| --- | --- |
+| Cables unplugged | Not sharing. |
+| Cables plugged in | Sharing. |
+| Arrows over the cables | The pad just changed, on any device. |
+| Unplugged, red ✕ | Sharing couldn't start, for example because the port is taken. The menu says why. |
+
+It opens a menu with **Show Pad**, **Open in Browser**, **Copy LAN Link**, **Show QR Code…**, **Start/Stop Sharing**, **Settings…**, **About** and **Quit**.
 
 The pad window has the same controls in its toolbar. On a MacBook with a full menu bar, macOS can hide the icon behind the camera notch, so everything also works from the window.
 
@@ -84,6 +108,7 @@ With **Settings › General › Show connected devices** on, the toolbar shows h
 - password
 - Browse Folder
 - **Stop Sharing Automatically**: after no activity, after a fixed time, or both
+- **History**: on or off, and how many lines to keep (see [History](#history))
 
 **General**
 
@@ -94,13 +119,15 @@ With **Settings › General › Show connected devices** on, the toolbar shows h
 - **Show connected devices.**
 - **Shortcut**: see below.
 
+**⌘,** opens Settings from the pad window, or from the app menu when the Dock icon is on.
+
 **Appearance** changes the pad window on this Mac. Other devices' browsers keep their own look.
 
 - **Appearance**: System, Light or Dark, independent of the Mac's setting.
 - **High contrast**: full-strength text and lines, bolder text, and thicker button borders.
 - **Background color** and **Text color**: chosen with the macOS color picker. With only a background color, the text switches between dark and light to stay readable.
-- **Opacity**: below 100%, the desktop and other windows show through the pad. **Blur** frosts them instead, so text stays easy to read.
-- **Menu bar icon**: a computer like the app icon (screen lit while sharing, dark while stopped), the same with network cables (unplugged while stopped), or the antenna from earlier versions. **Blink when a device connects** flashes it when a new device opens the pad.
+- **Transparency**: above 0% (up to 90%), the desktop and other windows show through the pad's background, while its text and buttons stay solid. **Blur** frosts what's behind, for easier reading.
+- **Menu bar icon**: shows each state of the icon. **Blink when a device connects** flashes it when a new device opens the pad.
 - **Restore Defaults** puts the pad window back to normal.
 
 **Help** summarizes this manual and links to it.
@@ -165,6 +192,7 @@ lanpad -idle-timeout 30m                 stop after 30 minutes with no activity
 lanpad -max-duration 4h                  stop 4 hours after starting
 lanpad -keep-files 0                     keep shared files until removed (default 24h)
 lanpad -quiet                            don't print a line when a device connects
+lanpad -history-lines 5000               keep a longer history of earlier pad text
 lanpad -version
 lanpad -update                           install the latest release over this binary
 ```
@@ -187,6 +215,8 @@ Options can be written with one dash or two (`-open` or `--open`). Durations use
 | `-idle-timeout` | off | Stop after this long with nothing edited, shared, downloaded or browsed. |
 | `-max-duration` | off | Stop this long after starting. |
 | `-quiet` | off | Don't print a line when a new device connects. |
+| `-history` | `~/.lanpad-history.txt` | File earlier versions of the pad are kept in. |
+| `-history-lines` | `1000` | Most lines the history keeps, oldest dropped first. `0` turns history off. |
 | `-version` | | Print the version and exit. |
 | `-check-update` | | Say whether a newer release is on GitHub, then exit. |
 | `-update` | | Download the latest release, replace this binary, then exit. |

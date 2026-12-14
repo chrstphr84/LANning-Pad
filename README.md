@@ -22,6 +22,7 @@ lanpad -keep-files 0   # keep shared files until removed (default: 24h)
 lanpad -browse ~/Builds # also share this folder read-only at /browse/
 lanpad -idle-timeout 30m # stop after 30 minutes with nothing edited, shared or downloaded
 lanpad -max-duration 4h  # stop 4 hours after starting
+lanpad -history-lines 0  # don't keep ~/.lanpad-history.txt (default: last 1,000 lines)
 lanpad --help          # every option, with examples
 lanpad -update         # replace this binary with the latest release
 ```
@@ -65,7 +66,10 @@ Drag files onto the pad, or use **Add files…** (the way to do it on a phone). 
 - **Devices**: the toolbar shows how many other devices are connected. Click it for each one's IP address, hostname and MAC address. The menu lists them too. Turn this off in Settings › General.
 - **Stop Sharing Automatically** (Settings › Sharing): after a period with no activity, or after a fixed time. An open pad nobody uses doesn't count as activity.
 - **Keep the pad window on top** and **Show in the Dock** are in Settings › General. **About LANning Pad** is in the menu and the pad window's ⋯ menu. **Settings › Help** summarizes the manual.
-- **Appearance** (Settings tab): System/Light/Dark, background and text colors with the macOS color picker, opacity with optional blur, high contrast, and a choice of menu bar icon. The default icon is a small version of the app icon: screen lit while sharing, dark while stopped, flashing when a device connects.
+- **Appearance** (Settings tab): System/Light/Dark, background and text colors with the macOS color picker, see-through transparency with optional blur, and high contrast.
+- **Menu bar icon**: a small computer with network cables, unplugged when not sharing, plugged in while sharing, with arrows when the pad changes and a red ✕ when sharing couldn't start. It flashes when a device connects.
+- **History**: earlier versions of the pad are kept in `~/.lanpad-history.txt` (last 1,000 lines by default), so overwritten text can be found again. Settings › Sharing changes or turns it off.
+- **⌘,** opens Settings from the pad window, or from the app menu when the Dock icon is on.
 - **Settings** has four tabs. **Sharing**: port, **This Mac only**, the pad file, password and Browse Folder. **General**: start sharing and show the pad when the app opens, an opt-in **Start at login**, window and Dock options, connected devices, and the Show Pad shortcut. **Help**: a summary with links to the manual.
 
 Build it with `make app` (needs Xcode 16 or later) and install it with `make install-app`, or copy `dist/LANning Pad.app` to `/Applications` yourself. The app is ad-hoc signed, so on another Mac, right-click it and choose **Open** the first time. The first time sharing starts, macOS asks whether `lanpad` may accept incoming connections. Click **Allow**, or other devices can't connect.

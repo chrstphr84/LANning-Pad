@@ -14,6 +14,7 @@ import (
 	"net/http"
 	"os"
 	"os/exec"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"strings"
@@ -70,6 +71,7 @@ Examples:
   lanpad -password mysecret -open         require a password; open the pad here too
   lanpad -bind 127.0.0.1                  only this machine can connect
   lanpad -browse ~/Builds                 also list ~/Builds read-only at /browse/
+  lanpad -history-lines 5000              keep a longer history of earlier pad text
   lanpad -idle-timeout 30m -max-duration 4h
                                           stop after 30 min unused, or 4 hours at most
   lanpad -update                          install the latest release over this binary
@@ -91,6 +93,9 @@ func main() {
 	file := flag.String("file", filepath.Join(home, ".lanpad.txt"), "file the pad is saved to")
 	password := flag.String("password", os.Getenv("LANPAD_PASSWORD"),
 		"require this password in the browser (default $LANPAD_PASSWORD; empty = no password)")
+	historyFile := flag.String("history", filepath.Join(home, ".lanpad-history.txt"),
+		"file earlier versions of the pad are kept in, newest at the bottom")
+	historyLines := flag.Int("history-lines", 1000, "most lines the history file keeps, oldest dropped first (0 = no history)")
 	filesDir := flag.String("files-dir", filepath.Join(home, ".lanpad-files"), "folder shared files are staged in")
 	maxFileMB := flag.Int64("max-file-mb", 1024, "largest file that can be shared, in MB")
 	maxTotalMB := flag.Int64("max-total-mb", 4096, "total size of all shared files, in MB")
@@ -129,6 +134,32 @@ func main() {
 	if err != nil {
 		log.Fatalf("read %s: %v", *file, err)
 	}
+
+	hist, err := newHistory(*historyFile, *historyLines, historySettle)
+	if err != nil {
+		log.Fatalf("read %s: %v", *historyFile, err)
+	}
+	synced := make(chan struct{}, 1)
+	p.onChange = func(text string) {
+		hist.record(text)
+		select {
+		case synced <- struct{}{}:
+		default:
+		}
+	}
+	// Ctrl+C, or the app quitting: write the last edit to the history before exiting.
+	exit := func(code int) {
+		if err := hist.flush(); err != nil {
+			log.Printf("history: %v", err)
+		}
+		os.Exit(code)
+	}
+	sig := make(chan os.Signal, 1)
+	signal.Notify(sig, os.Interrupt, syscall.SIGTERM)
+	go func() {
+		<-sig
+		exit(0)
+	}()
 
 	fs, err := newFileStore(*filesDir, *maxFileMB<<20, *maxTotalMB<<20, *keepFiles)
 	if err != nil {
@@ -178,7 +209,7 @@ func main() {
 		} else {
 			fmt.Printf("Stopped: sharing ran for %s (-max-duration).\n", *maxDuration)
 		}
-		os.Exit(0)
+		exit(0)
 	}
 	if *idleTimeout > 0 || *maxDuration > 0 {
 		go func() {
@@ -217,15 +248,24 @@ func main() {
 			}
 		}()
 
+		// "synced" tells the app the pad changed, for its menu bar icon. At most a few a second.
+		go func() {
+			for range synced {
+				emit(map[string]any{"event": "synced"})
+				time.Sleep(300 * time.Millisecond)
+			}
+		}()
+
 		emit(map[string]any{
 			"event": "ready", "version": version, "port": actualPort, "bind": *bind,
 			"file": *file, "filesDir": *filesDir, "browse": *browseDir, "password": *password != "",
 			"idleTimeout": idleTimeout.Seconds(), "maxDuration": maxDuration.Seconds(),
+			"history": historyPath(hist), "historyLines": *historyLines,
 		})
 		// The companion holds our stdin open; EOF means it quit or crashed, so don't outlive it.
 		go func() {
 			io.Copy(io.Discard, os.Stdin)
-			os.Exit(0)
+			exit(0)
 		}()
 		log.Fatal(srv.Serve(ln))
 	}
@@ -245,6 +285,9 @@ func main() {
 		fmt.Println("Password required (any username).")
 	} else {
 		fmt.Println("No password set: anyone on the network can read and edit the pad.")
+	}
+	if hist != nil {
+		fmt.Printf("Earlier versions of the pad are kept in %s (last %d lines).\n", hist.path, hist.maxLines)
 	}
 	if *idleTimeout > 0 {
 		fmt.Printf("Stops after %s with nothing edited, shared or downloaded.\n", *idleTimeout)
@@ -318,4 +361,14 @@ func emit(v map[string]any) {
 	emitMu.Lock()
 	defer emitMu.Unlock()
 	os.Stdout.Write(append(b, '\n'))
+}
+
+// historySettle is how long the pad must go unchanged before its text goes in the history.
+const historySettle = 5 * time.Second
+
+func historyPath(h *history) string {
+	if h == nil {
+		return ""
+	}
+	return h.path
 }

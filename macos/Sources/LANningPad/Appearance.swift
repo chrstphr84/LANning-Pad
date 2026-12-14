@@ -8,15 +8,16 @@ struct PadAppearance: Equatable {
     var mode: Mode = .system
     var customBackground = false
     var background = "#1E3A5F"
-    /// 0.3–1. Below 1 the desktop shows through the pad.
-    var opacity = 1.0
+    /// 0 (solid) to maxTransparency. Above 0 the desktop and other windows show through the pad.
+    var transparency = 0.0
     /// Frosted glass behind a see-through pad, instead of a clear view of what's behind.
-    var blur = true
+    var blur = false
+    static let maxTransparency = 0.9
     var customText = false
     var text = "#F2F2F7"
     var highContrast = false
 
-    var isTranslucent: Bool { opacity < 0.999 }
+    var isTranslucent: Bool { transparency > 0.001 }
 
     var nsAppearance: NSAppearance? {
         switch mode {
@@ -42,7 +43,7 @@ struct PadAppearance: Equatable {
                 css += ":root { --fg: \(dark ? "#f5f5f7" : "#1d1d1f") !important; --muted: \(dark ? "#c7c7cc" : "#48484a") !important; }\n"
             }
         }
-        let pct = Int((opacity * 100).rounded())
+        let pct = Int(((1 - transparency) * 100).rounded())
         css += """
         :root { --bg: color-mix(in srgb, var(--lp-base) \(pct)%, transparent) !important; }
         html { background: transparent !important; }
@@ -136,33 +137,32 @@ struct AppearanceView: View {
                 }
             }
             Section {
-                LabeledContent("Opacity") {
+                LabeledContent("Transparency") {
                     HStack {
-                        Slider(value: $settings.backgroundOpacity, in: 0.3...1)
-                        Text("\(Int((settings.backgroundOpacity * 100).rounded()))%")
+                        Slider(value: $settings.transparency, in: 0...PadAppearance.maxTransparency)
+                        Text("\(Int((settings.transparency * 100).rounded()))%")
                             .monospacedDigit()
                             .frame(width: 40, alignment: .trailing)
                     }
                 }
                 Toggle("Blur what's behind the pad", isOn: $settings.blur)
-                    .disabled(settings.backgroundOpacity >= 0.999)
+                    .disabled(settings.transparency <= 0.001)
             } header: {
-                Text("Transparency")
+                Text("See-Through")
             } footer: {
-                Text("Below 100%, the desktop and other windows show through the pad. Blur frosts them so text stays easy to read.")
+                Text("Above 0%, the desktop and other windows show through the pad's background; its text stays solid. Turn on blur to frost what's behind, for easier reading.")
                     .foregroundStyle(.secondary)
             }
             Section("Menu Bar Icon") {
-                Picker("Style", selection: $settings.menuBarIconStyle) {
-                    ForEach(MenuBarIcon.Style.allCases, id: \.self) { style in
-                        HStack {
-                            Image(nsImage: MenuBarIcon.image(style: style, sharing: true))
-                            Text(style.title)
+                HStack(spacing: 18) {
+                    ForEach(MenuBarIcon.State.allCases, id: \.self) { state in
+                        VStack(spacing: 4) {
+                            Image(nsImage: MenuBarIcon.image(state))
+                            Text(state.title).font(.caption).foregroundStyle(.secondary)
                         }
-                        .tag(style.rawValue)
                     }
                 }
-                .pickerStyle(.radioGroup)
+                .frame(maxWidth: .infinity)
                 Toggle("Blink when a device connects", isOn: $settings.blinkOnConnect)
             }
             Section {

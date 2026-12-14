@@ -17,8 +17,11 @@ struct HelpView: View {
                 topic("Stop automatically", "Settings › Sharing can stop sharing after a period with no activity, or after a set time.")
                 topic("Devices", "The toolbar's device count and the menu list every device that has opened the pad, with its address.")
             }
+            Section("History") {
+                topic("Earlier text", "Once the pad has gone 5 seconds without a change, its text is added to ~/.lanpad-history.txt with the time, so overwritten text can be found again. Settings › Sharing › History sets the limit or turns it off.")
+            }
             Section("Appearance") {
-                topic("Pad window", "Settings › Appearance sets light or dark, colors, transparency and high contrast for the pad window on this Mac, and picks the menu bar icon. Other devices keep their browser's look.")
+                topic("Pad window", "Settings › Appearance sets light or dark, colors, transparency and high contrast for the pad window on this Mac, and shows what each menu bar icon means. Other devices keep their browser's look.")
             }
             Section("Shortcut") {
                 topic("Show Pad", "Settings › General. A plain key combination works right away. Double-tap, triple-tap, long press, modifier-only and left/right shortcuts need Input Monitoring. After updating the app, if such a shortcut stops working, remove LANning Pad in System Settings › Privacy & Security › Input Monitoring and allow it again.")

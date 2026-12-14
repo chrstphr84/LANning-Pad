@@ -4,10 +4,18 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.12.0] - 2026-12-14
+
 ### Added
+- History: once the pad has gone 5 seconds without a change, its text is added to `~/.lanpad-history.txt` with the time, so overwritten text can be found again. It keeps the last 1,000 lines by default. Set it in Settings › Sharing › History, or with `lanpad -history-lines N` (`0` = off) and `-history <file>`. Text pending when `lanpad` stops (Ctrl+C, or the app quitting) is still recorded.
+- A new menu bar icon with status states: cables unplugged when not sharing, plugged in while sharing, arrows when the pad changes, and a red ✕ when sharing couldn't start. Settings › Appearance shows them all.
+- **Settings… (⌘,)**, **About LANning Pad** and **Check for Updates…** in the app menu, shown when the Dock icon is on. ⌘, also opens Settings from the pad window.
 - `docs/SIGNING-SETUP.md`: step-by-step setup of the local signing identity, with troubleshooting.
 
 ### Changed
+- Appearance: **Transparency** (0–90%) replaces Opacity, so the pad can be made see-through. Blur is now off by default. An earlier opacity setting carries over.
+- The three menu bar icon styles are replaced by the one icon with status states.
+- `make-signing-cert.sh` also sets the key's partition list, so `codesign` can use the key without a keychain prompt that keeps coming back.
 - `build-app.sh` falls back to ad-hoc signing, with a warning, when the local signing identity can't be used, instead of failing the build.
 
 ## [0.11.0] - 2026-12-13
@@ -154,7 +162,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.11.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.0...HEAD
+[0.12.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.1...v0.9.0

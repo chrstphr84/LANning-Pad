@@ -9,9 +9,20 @@ struct LANningPadApp: App {
         MenuBarExtra {
             MenuContent(model: delegate.model)
         } label: {
-            // Lit screen while sharing, dark while stopped; see MenuBarIcon.
+            // Cables unplugged while stopped, plugged in while sharing; see MenuBarIcon.
             Image(nsImage: delegate.model.menuBarImage)
                 .accessibilityLabel(delegate.model.statusLine)
+        }
+        // The app menu, shown when the Dock icon is on: our About and Settings, with ⌘,.
+        .commands {
+            CommandGroup(replacing: .appInfo) {
+                Button("About LANning Pad") { delegate.model.showAbout() }
+                Button("Check for Updates…") { delegate.model.checkForUpdates() }
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { delegate.model.showSettings() }
+                    .keyboardShortcut(",")
+            }
         }
     }
 }

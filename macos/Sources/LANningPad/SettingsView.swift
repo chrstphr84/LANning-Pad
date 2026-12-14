@@ -17,6 +17,8 @@ struct SettingsView: View {
     @State private var browseHidden: Bool
     @State private var idleTimeout: Int
     @State private var maxDuration: Int
+    @State private var historyOn: Bool
+    @State private var historyLines: Int
     @State private var loginOn = LoginItem.isEnabled
     @State private var loginNote: String?
 
@@ -33,10 +35,14 @@ struct SettingsView: View {
         _browseHidden = State(initialValue: settings.browseHidden)
         _idleTimeout = State(initialValue: settings.idleTimeoutMinutes)
         _maxDuration = State(initialValue: settings.maxDurationMinutes)
+        _historyOn = State(initialValue: settings.historyLines > 0)
+        _historyLines = State(initialValue: settings.historyLines > 0 ? settings.historyLines : 1000)
     }
 
     private static let idleChoices = [0, 5, 15, 30, 60, 120]
     private static let durationChoices = [0, 30, 60, 120, 240, 480]
+    private static let historyChoices = [100, 500, 1000, 5000, 10000]
+    private var historyValue: Int { historyOn ? historyLines : 0 }
 
     private var savedPassword: String { settings.password }
     private var dirty: Bool {
@@ -45,6 +51,7 @@ struct SettingsView: View {
             || browseEnabled != settings.browseEnabled || browseFolder != settings.browseFolder
             || browseHidden != settings.browseHidden
             || idleTimeout != settings.idleTimeoutMinutes || maxDuration != settings.maxDurationMinutes
+            || historyValue != settings.historyLines
     }
     private var problem: String? {
         if !(1...65535).contains(port) { return "Port must be between 1 and 65535." }
@@ -124,6 +131,27 @@ struct SettingsView: View {
                 Text("Activity means editing, sharing or downloading a file, or browsing; an open pad that nobody uses doesn't count. Stopping disconnects every device. Start sharing again from the menu or the pad window.")
                     .foregroundStyle(.secondary)
             }
+            Section {
+                Toggle("Keep earlier versions of the pad", isOn: $historyOn)
+                Picker("Keep up to", selection: $historyLines) {
+                    ForEach(Self.historyChoices + (Self.historyChoices.contains(historyLines) ? [] : [historyLines]), id: \.self) {
+                        Text("\($0.formatted()) lines").tag($0)
+                    }
+                }
+                .disabled(!historyOn)
+                HStack {
+                    Text((settings.historyPath as NSString).abbreviatingWithTildeInPath)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Open History") { openHistory() }
+                        .disabled(!FileManager.default.fileExists(atPath: settings.historyPath))
+                }
+            } header: {
+                Text("History")
+            } footer: {
+                Text("Once the pad has gone 5 seconds without a change, its text is added to the end of the history file with the time. The oldest entries are dropped to stay within the limit. Like the pad, it's a plain text file only you can read. From the command line: lanpad -history-lines 5000.")
+                    .foregroundStyle(.secondary)
+            }
             HStack {
                 if let problem { Text(problem).foregroundStyle(.red).font(.callout) }
                 Spacer()
@@ -190,7 +218,12 @@ struct SettingsView: View {
         settings.browseHidden = browseHidden
         settings.idleTimeoutMinutes = idleTimeout
         settings.maxDurationMinutes = maxDuration
+        settings.historyLines = historyValue
         model.applyServerSettings()
+    }
+
+    private func openHistory() {
+        NSWorkspace.shared.open(URL(fileURLWithPath: settings.historyPath))
     }
 
     private func chooseFile() {

@@ -32,6 +32,8 @@ type pad struct {
 	text  string
 	rev   string
 	store string
+	// onChange, if set, is called with the new text after each save that changes it.
+	onChange func(text string)
 }
 
 func newPad(store string) (*pad, error) {
@@ -75,6 +77,9 @@ func (p *pad) save(text, ifMatch string) (padState, bool, error) {
 		}
 		p.text = text
 		p.rev = revision(text)
+		if p.onChange != nil {
+			p.onChange(text)
+		}
 	}
 	return padState{Text: p.text, V: p.rev}, true, nil
 }

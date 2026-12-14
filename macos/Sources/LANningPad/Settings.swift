@@ -21,24 +21,26 @@ final class AppSettings {
     /// Minutes after starting before sharing stops (0 = never).
     var maxDurationMinutes: Int { didSet { d.set(maxDurationMinutes, forKey: "maxDurationMinutes") } }
     var showDevices: Bool { didSet { d.set(showDevices, forKey: "showDevices") } }
+    /// Most lines ~/.lanpad-history.txt keeps (0 = no history).
+    var historyLines: Int { didSet { d.set(historyLines, forKey: "historyLines") } }
     var floatingPad: Bool { didSet { d.set(floatingPad, forKey: "floatingPad") } }
     var showDockIcon: Bool { didSet { d.set(showDockIcon, forKey: "showDockIcon") } }
     // Pad window appearance (see PadAppearance).
     var appearanceMode: String { didSet { d.set(appearanceMode, forKey: "appearanceMode") } }
     var customBackground: Bool { didSet { d.set(customBackground, forKey: "customBackground") } }
     var backgroundColor: String { didSet { d.set(backgroundColor, forKey: "backgroundColor") } }
-    var backgroundOpacity: Double { didSet { d.set(backgroundOpacity, forKey: "backgroundOpacity") } }
+    /// 0 (solid) to 0.9: how much of what's behind shows through the pad.
+    var transparency: Double { didSet { d.set(transparency, forKey: "transparency") } }
     var blur: Bool { didSet { d.set(blur, forKey: "blur") } }
     var customText: Bool { didSet { d.set(customText, forKey: "customText") } }
     var textColor: String { didSet { d.set(textColor, forKey: "textColor") } }
     var highContrast: Bool { didSet { d.set(highContrast, forKey: "highContrast") } }
-    var menuBarIconStyle: String { didSet { d.set(menuBarIconStyle, forKey: "menuBarIconStyle") } }
     var blinkOnConnect: Bool { didSet { d.set(blinkOnConnect, forKey: "blinkOnConnect") } }
 
     var padAppearance: PadAppearance {
         PadAppearance(mode: PadAppearance.Mode(rawValue: appearanceMode) ?? .system,
                       customBackground: customBackground, background: backgroundColor,
-                      opacity: min(max(backgroundOpacity, 0.3), 1), blur: blur,
+                      transparency: min(max(transparency, 0), PadAppearance.maxTransparency), blur: blur,
                       customText: customText, text: textColor, highContrast: highContrast)
     }
 
@@ -47,7 +49,7 @@ final class AppSettings {
         appearanceMode = def.mode.rawValue
         customBackground = def.customBackground
         backgroundColor = def.background
-        backgroundOpacity = def.opacity
+        transparency = def.transparency
         blur = def.blur
         customText = def.customText
         textColor = def.text
@@ -62,6 +64,12 @@ final class AppSettings {
     }
 
     init() {
+        // 0.10–0.11 stored opacity (0.3–1) instead; carry it over once. Before registering
+        // defaults, or "transparency" would always look set.
+        if d.object(forKey: "transparency") == nil, d.object(forKey: "backgroundOpacity") != nil {
+            d.set(1 - d.double(forKey: "backgroundOpacity"), forKey: "transparency")
+            d.removeObject(forKey: "backgroundOpacity")
+        }
         d.register(defaults: [
             "port": 8001,
             "localOnly": false,
@@ -74,17 +82,17 @@ final class AppSettings {
             "idleTimeoutMinutes": 0,
             "maxDurationMinutes": 0,
             "showDevices": true,
+            "historyLines": 1000,
             "floatingPad": false,
             "showDockIcon": false,
             "appearanceMode": "system",
             "customBackground": false,
             "backgroundColor": PadAppearance().background,
-            "backgroundOpacity": 1.0,
-            "blur": true,
+            "transparency": 0.0,
+            "blur": false,
             "customText": false,
             "textColor": PadAppearance().text,
             "highContrast": false,
-            "menuBarIconStyle": MenuBarIcon.Style.monitor.rawValue,
             "blinkOnConnect": true,
         ])
         port = d.integer(forKey: "port")
@@ -100,17 +108,18 @@ final class AppSettings {
         idleTimeoutMinutes = d.integer(forKey: "idleTimeoutMinutes")
         maxDurationMinutes = d.integer(forKey: "maxDurationMinutes")
         showDevices = d.bool(forKey: "showDevices")
+        historyLines = d.integer(forKey: "historyLines")
         floatingPad = d.bool(forKey: "floatingPad")
         showDockIcon = d.bool(forKey: "showDockIcon")
         appearanceMode = d.string(forKey: "appearanceMode") ?? "system"
         customBackground = d.bool(forKey: "customBackground")
         backgroundColor = d.string(forKey: "backgroundColor") ?? PadAppearance().background
-        backgroundOpacity = d.double(forKey: "backgroundOpacity")
+        transparency = d.double(forKey: "transparency")
         blur = d.bool(forKey: "blur")
         customText = d.bool(forKey: "customText")
         textColor = d.string(forKey: "textColor") ?? PadAppearance().text
         highContrast = d.bool(forKey: "highContrast")
-        menuBarIconStyle = d.string(forKey: "menuBarIconStyle") ?? MenuBarIcon.Style.monitor.rawValue
+        d.removeObject(forKey: "menuBarIconStyle") // replaced by one icon with status states in 0.12.0
         blinkOnConnect = d.bool(forKey: "blinkOnConnect")
         if let data = d.data(forKey: "shortcut") {
             shortcut = try? JSONDecoder().decode(Shortcut.self, from: data) // empty data = cleared
@@ -125,6 +134,10 @@ final class AppSettings {
     }
 
     var expandedFilePath: String { (filePath as NSString).expandingTildeInPath }
+    /// Where earlier versions of the pad are kept. Not in the UI; `defaults write … historyFile` changes it.
+    var historyPath: String {
+        ((d.string(forKey: "historyFile") ?? "~/.lanpad-history.txt") as NSString).expandingTildeInPath
+    }
     var expandedBrowseFolder: String { (browseFolder as NSString).expandingTildeInPath }
     /// The folder the server should share, or nil when browsing is off.
     var activeBrowseFolder: String? { browseEnabled && !browseFolder.isEmpty ? expandedBrowseFolder : nil }

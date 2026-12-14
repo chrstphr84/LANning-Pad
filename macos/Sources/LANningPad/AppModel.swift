@@ -15,6 +15,9 @@ final class AppModel {
     @ObservationIgnored private var settingsWindow: NSWindow?
     @ObservationIgnored private var aboutPanel: AboutPanel?
     @ObservationIgnored private var blinkTimer: Timer?
+    @ObservationIgnored private var syncingTimer: Timer?
+    /// True for a moment after the pad changes, for the menu bar icon.
+    private(set) var syncing = false
     /// True while the menu bar icon shows its "off" frame during a blink.
     private(set) var blinkOff = false
 
@@ -22,6 +25,8 @@ final class AppModel {
         server = ServerController(settings: settings)
         server.onStateChange = { [weak self] in self?.serverStateChanged() }
         server.onDeviceConnected = { [weak self] in self?.blink() }
+        server.onSynced = { [weak self] in self?.showSyncing() }
+        EditingWindow.onSettings = { [weak self] in self?.showSettings() }
         ShortcutMonitor.shared.action = { [weak self] in self?.showPad() }
     }
 
@@ -177,9 +182,21 @@ final class AppModel {
 
     func quit() { NSApp.terminate(nil) }
 
-    var menuBarImage: NSImage {
-        let style = MenuBarIcon.Style(rawValue: settings.menuBarIconStyle) ?? .monitor
-        return MenuBarIcon.image(style: style, sharing: server.isRunning && !blinkOff)
+    var menuBarState: MenuBarIcon.State {
+        if case .failed = server.state { return .error }
+        guard server.isRunning, !blinkOff else { return .idle }
+        return syncing ? .syncing : .connected
+    }
+
+    var menuBarImage: NSImage { MenuBarIcon.image(menuBarState) }
+
+    /// Show the syncing icon until the pad has been quiet for a moment.
+    private func showSyncing() {
+        syncing = true
+        syncingTimer?.invalidate()
+        syncingTimer = Timer.scheduledTimer(withTimeInterval: 1.2, repeats: false) { [weak self] _ in
+            MainActor.assumeIsolated { self?.syncing = false }
+        }
     }
 
     /// Flash the menu bar icon a few times when a new device connects.
@@ -267,8 +284,15 @@ final class AppModel {
 /// Menu-bar-only apps have no visible main menu, so standard editing shortcuts
 /// (⌘C, ⌘V, ⌘Z…) never reach the pad or text fields. Route them here instead.
 final class EditingWindow: NSWindow {
+    /// ⌘, opens Settings from any of the app's windows, with or without a menu bar.
+    static var onSettings: (() -> Void)?
+
     override func performKeyEquivalent(with event: NSEvent) -> Bool {
         let flags = event.modifierFlags.intersection(.deviceIndependentFlagsMask)
+        if flags == .command, event.charactersIgnoringModifiers == ",", let open = Self.onSettings {
+            open()
+            return true
+        }
         guard flags == .command || flags == [.command, .shift] else { return super.performKeyEquivalent(with: event) }
         let action: Selector?
         switch (event.charactersIgnoringModifiers?.lowercased(), flags.contains(.shift)) {

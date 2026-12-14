@@ -26,6 +26,8 @@ final class ServerController {
     /// Why sharing stopped on its own, e.g. after the inactivity limit; cleared on start.
     private(set) var stopNote: String?
     @ObservationIgnored var onDeviceConnected: (() -> Void)?
+    /// The pad's text changed (anyone's edit).
+    @ObservationIgnored var onSynced: (() -> Void)?
     @ObservationIgnored private var expectedExit = false
 
     private let settings: AppSettings
@@ -61,6 +63,7 @@ final class ServerController {
             "-bind", settings.localOnly ? "127.0.0.1" : "0.0.0.0",
             "-file", settings.expandedFilePath,
         ]
+        p.arguments! += ["-history", settings.historyPath, "-history-lines", String(max(settings.historyLines, 0))]
         if settings.idleTimeoutMinutes > 0 { p.arguments! += ["-idle-timeout", "\(settings.idleTimeoutMinutes)m"] }
         if settings.maxDurationMinutes > 0 { p.arguments! += ["-max-duration", "\(settings.maxDurationMinutes)m"] }
         if let folder = settings.activeBrowseFolder {
@@ -161,6 +164,8 @@ final class ServerController {
                 let bind = obj["bind"] as? String ?? ""
                 browsing = (obj["browse"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 state = .running(port: port, localOnly: bind.hasPrefix("127."), password: obj["password"] as? Bool ?? false)
+            } else if event == "synced" {
+                onSynced?()
             } else if event == "clients", let list = obj["clients"] as? [[String: Any]] {
                 let old = Set(devices.filter { !$0.isSelf }.map(\.ip))
                 devices = list.compactMap(ConnectedDevice.init)

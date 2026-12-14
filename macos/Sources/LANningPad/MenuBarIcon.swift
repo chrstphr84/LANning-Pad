@@ -1,102 +1,156 @@
 import AppKit
 
-/// The menu bar icon: a simplified, single-color take on the app icon's CRT computer.
-/// Template images, so macOS tints them for light and dark menu bars.
+/// The menu bar icon: the app icon's compact computer with a network cable out each side,
+/// simplified to read at menu bar size (the screen's ".txt" is left out; it blurs at 18 pt).
 enum MenuBarIcon {
-    enum Style: String, CaseIterable {
-        /// The CRT alone. Sharing: lit screen with lines of text. Stopped: dark, empty screen.
-        case monitor
-        /// The CRT with network cables, like the app icon. Stopped: the cables are unplugged.
-        case cabled
-        /// The radio antenna from earlier versions.
-        case antenna
+    enum State: CaseIterable {
+        /// Not sharing: the cables are unplugged.
+        case idle
+        /// Sharing: the cables are plugged in.
+        case connected
+        /// The pad just changed: arrows over the cables.
+        case syncing
+        /// Sharing couldn't start: unplugged, with a red ✕ badge.
+        case error
 
         var title: String {
             switch self {
-            case .monitor: "Computer"
-            case .cabled: "Computer with cables"
-            case .antenna: "Antenna (classic)"
+            case .idle: "Not sharing"
+            case .connected: "Sharing"
+            case .syncing: "Syncing"
+            case .error: "Error"
             }
         }
     }
 
-    private static var cache: [String: NSImage] = [:]
+    static let size = NSSize(width: 26, height: 18)
+    private static var cache: [State: NSImage] = [:]
 
-    static func image(style: Style, sharing: Bool) -> NSImage {
-        let key = "\(style.rawValue)-\(sharing)"
-        if let img = cache[key] { return img }
-        let img: NSImage
-        switch style {
-        case .antenna:
-            img = NSImage(systemSymbolName: sharing ? "antenna.radiowaves.left.and.right"
-                                                    : "antenna.radiowaves.left.and.right.slash",
-                          accessibilityDescription: nil)!
-        case .monitor:
-            img = draw { drawMonitor(body: NSRect(x: 2, y: 1.5, width: 14, height: 11), sharing: sharing, stand: true) }
-        case .cabled:
-            img = draw { drawCabled(sharing: sharing) }
+    static func image(_ state: State) -> NSImage {
+        if let img = cache[state] { return img }
+        let img = NSImage(size: size, flipped: true) { _ in
+            // Template states are tinted by macOS, so their color doesn't matter. The error badge
+            // has to stay red, so that image isn't a template and picks its own color.
+            let ctx = NSGraphicsContext.current?.cgContext
+            if state == .error {
+                // Approximates how macOS tints template icons: solid on a dark menu bar, softer on a
+                // light one. Drawn in one transparency layer so overlapping strokes don't darken.
+                let dark = NSAppearance.currentDrawing().bestMatch(from: [.aqua, .darkAqua]) == .darkAqua
+                ctx?.setAlpha(dark ? 1 : 0.6)
+                ctx?.beginTransparencyLayer(auxiliaryInfo: nil)
+                (dark ? NSColor.white : NSColor.black).set()
+            } else {
+                NSColor.black.set()
+            }
+            drawComputer()
+            switch state {
+            case .idle: drawCables(plugged: false)
+            case .connected: drawCables(plugged: true)
+            case .syncing:
+                drawCables(plugged: true)
+                drawArrows()
+            case .error:
+                drawCables(plugged: false)
+                ctx?.endTransparencyLayer()
+                ctx?.setAlpha(1)
+                drawErrorBadge()
+            }
+            return true
         }
-        img.isTemplate = true
-        cache[key] = img
+        img.isTemplate = state != .error
+        img.accessibilityDescription = state.title
+        cache[state] = img
         return img
     }
 
-    /// 18×18 pt, drawn top-down.
-    private static func draw(_ body: @escaping () -> Void) -> NSImage {
-        NSImage(size: NSSize(width: 18, height: 18), flipped: true) { _ in
-            NSColor.black.set()
-            body()
-            return true
+    private static let body = NSRect(x: 7, y: 0.75, width: 12, height: 13)
+    private static let cableY: CGFloat = 10.9
+
+    private static func drawComputer() {
+        let outline = NSBezierPath(roundedRect: body.insetBy(dx: 0.65, dy: 0.65), xRadius: 2, yRadius: 2)
+        outline.lineWidth = 1.3
+        outline.stroke()
+
+        // Black bezel with the curved CRT cut out of it.
+        let bezel = NSRect(x: body.minX + 1.9, y: body.minY + 1.6, width: body.width - 3.8, height: 5.8)
+        NSBezierPath(roundedRect: bezel, xRadius: 1.2, yRadius: 1.2).fill()
+        knockOut { NSBezierPath(roundedRect: bezel.insetBy(dx: 1.05, dy: 1.05), xRadius: 0.9, yRadius: 0.9).fill() }
+
+        // Floppy slot and the small dash beside it.
+        NSBezierPath(roundedRect: NSRect(x: body.minX + 1.9, y: 9.7, width: 1.5, height: 1), xRadius: 0.5, yRadius: 0.5).fill()
+        NSBezierPath(roundedRect: NSRect(x: body.minX + 4.6, y: 9.5, width: 3.5, height: 1.4), xRadius: 0.5, yRadius: 0.5).fill()
+
+        // The base under the computer.
+        NSBezierPath(roundedRect: NSRect(x: body.minX + 0.9, y: body.maxY + 0.6, width: body.width - 1.8, height: 2.6),
+                     xRadius: 0.8, yRadius: 0.8).fill()
+        knockOut { NSRect(x: body.minX + 2.0, y: body.maxY + 1.5, width: body.width - 4, height: 0.9).fill() }
+    }
+
+    /// A cable out each side. Plugged in, the plugs sit against the computer; unplugged, they're
+    /// pulled away with their prongs showing.
+    private static func drawCables(plugged: Bool) {
+        for side in [-1.0, 1.0] {
+            let edge = side < 0 ? body.minX : body.maxX
+            let gap: CGFloat = plugged ? 0 : 1.6
+            let plugW: CGFloat = 2.4
+            let plugNear = edge + side * gap
+            let plugFar = plugNear + side * plugW
+            NSBezierPath(roundedRect: NSRect(x: min(plugNear, plugFar), y: cableY - 1.5, width: plugW, height: 3),
+                         xRadius: 0.6, yRadius: 0.6).fill()
+            let cable = NSBezierPath()
+            cable.move(to: NSPoint(x: plugFar, y: cableY))
+            cable.line(to: NSPoint(x: side < 0 ? 0.4 : size.width - 0.4, y: cableY))
+            cable.lineWidth = 1.2
+            cable.stroke()
+            if !plugged {
+                for dy in [-0.75, 0.75] {
+                    let prong = NSBezierPath()
+                    prong.move(to: NSPoint(x: plugNear, y: cableY + dy))
+                    prong.line(to: NSPoint(x: plugNear - side * 1.3, y: cableY + dy))
+                    prong.lineWidth = 0.6
+                    prong.stroke()
+                }
+            }
         }
     }
 
-    private static func drawMonitor(body: NSRect, sharing: Bool, stand: Bool) {
-        let case_ = NSBezierPath(roundedRect: body.insetBy(dx: 0.75, dy: 0.75), xRadius: 2.2, yRadius: 2.2)
-        case_.lineWidth = 1.5
-        case_.stroke()
-
-        let screen = NSRect(x: body.minX + 2.5, y: body.minY + 2.4, width: body.width - 5, height: body.height - 5.2)
-        if sharing {
-            NSBezierPath(roundedRect: screen, xRadius: 1, yRadius: 1).fill()
-            // Lines of text, cut out of the lit screen.
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            let w = screen.width
-            NSRect(x: screen.minX + 1.3, y: screen.minY + 1.3, width: w * 0.62, height: 1.1).fill()
-            NSRect(x: screen.minX + 1.3, y: screen.minY + 3.3, width: w * 0.40, height: 1.1).fill()
-            NSGraphicsContext.current?.compositingOperation = .sourceOver
-        } else {
-            let p = NSBezierPath(roundedRect: screen.insetBy(dx: 0.5, dy: 0.5), xRadius: 0.8, yRadius: 0.8)
-            p.lineWidth = 1
-            p.stroke()
-        }
-
-        if stand {
-            NSRect(x: body.midX - 2, y: body.maxY, width: 4, height: 1.5).fill()
-            NSBezierPath(roundedRect: NSRect(x: body.midX - 4.5, y: body.maxY + 1.5, width: 9, height: 2),
-                         xRadius: 0.8, yRadius: 0.8).fill()
+    /// « on the left and » on the right, above the cables.
+    private static func drawArrows() {
+        for side in [-1.0, 1.0] {
+            for i in 0..<2 {
+                let tipX = side < 0 ? 0.9 + CGFloat(i) * 2.6 : size.width - 0.9 - CGFloat(i) * 2.6
+                let p = NSBezierPath()
+                p.move(to: NSPoint(x: tipX - side * 1.8, y: 4.3))
+                p.line(to: NSPoint(x: tipX, y: 6.3))
+                p.line(to: NSPoint(x: tipX - side * 1.8, y: 8.3))
+                p.lineWidth = 1.1
+                p.lineCapStyle = .round
+                p.lineJoinStyle = .round
+                p.stroke()
+            }
         }
     }
 
-    private static func drawCabled(sharing: Bool) {
-        let body = NSRect(x: 4, y: 1, width: 10, height: 10)
-        drawMonitor(body: body, sharing: sharing, stand: false)
-        // The base unit under the screen, with cables out of each side.
-        NSBezierPath(roundedRect: NSRect(x: 4.5, y: 12, width: 9, height: 2.6), xRadius: 0.8, yRadius: 0.8).fill()
-        let y = 13.3
-        for (from, to, plug) in [(4.5, 1.6, 0.0), (13.5, 16.4, 16.0)] {
-            let line = NSBezierPath()
-            line.move(to: NSPoint(x: from, y: y))
-            line.line(to: NSPoint(x: to, y: y))
-            line.lineWidth = 1.2
-            line.stroke()
-            NSRect(x: plug, y: y - 1.4, width: 2, height: 2.8).fill()
+    /// A red circle with a white ✕ over the computer's lower-right corner.
+    private static func drawErrorBadge() {
+        let c = NSPoint(x: body.maxX - 1.2, y: 7.6)
+        knockOut { NSBezierPath(ovalIn: NSRect(x: c.x - 3.8, y: c.y - 3.8, width: 7.6, height: 7.6)).fill() }
+        NSColor.systemRed.set()
+        NSBezierPath(ovalIn: NSRect(x: c.x - 3.1, y: c.y - 3.1, width: 6.2, height: 6.2)).fill()
+        NSColor.white.set()
+        let x = NSBezierPath()
+        for (dx, dy) in [(1.0, 1.0), (1.0, -1.0)] {
+            x.move(to: NSPoint(x: c.x - 1.35 * dx, y: c.y - 1.35 * dy))
+            x.line(to: NSPoint(x: c.x + 1.35 * dx, y: c.y + 1.35 * dy))
         }
-        if !sharing {
-            // Unplugged: a break in each cable next to the computer.
-            NSGraphicsContext.current?.compositingOperation = .destinationOut
-            NSRect(x: 2.1, y: y - 1, width: 2.4, height: 2).fill()
-            NSRect(x: 13.5, y: y - 1, width: 2.4, height: 2).fill()
-            NSGraphicsContext.current?.compositingOperation = .sourceOver
-        }
+        x.lineWidth = 1.2
+        x.lineCapStyle = .round
+        x.stroke()
+    }
+
+    private static func knockOut(_ draw: () -> Void) {
+        NSGraphicsContext.current?.compositingOperation = .destinationOut
+        draw()
+        NSGraphicsContext.current?.compositingOperation = .sourceOver
     }
 }
