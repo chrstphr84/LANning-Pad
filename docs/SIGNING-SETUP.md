@@ -137,6 +137,14 @@ Before relying on it:
 
 The release process is in the project notes: bump `VERSION`, update CHANGELOG/README/MANUAL/ROADMAP, `make test`, `./macos/build-app.sh`, commit, annotated tag `vX.Y.Z`, push main and the tag, then `make publish-release`. Ask the user before publishing.
 
+**Input Monitoring is switched on but the app is still denied.** This happened on the first Mac: an entry left over from an ad-hoc build kept the switch on while the signed app was refused. Ask the running app itself rather than trusting the switch:
+```bash
+lldb -b -p "$(pgrep -x LANningPad)" -o 'expr (int)CGPreflightListenEventAccess()' -o detach
+```
+`1` means granted, `0` denied. To clear it, the user removes LANning Pad from the Input Monitoring list with **−**, or approves running `tccutil reset ListenEvent io.github.chrstphr84.lanningpad` (it may report clearing more than one record). Then they add `/Applications/LANning Pad.app` with **+**, turn it on, and reopen the app.
+
+**Confirmed on the first Mac (2026-12-14):** after a fresh grant, a reinstall with a different cdhash, signed with the same identity, stayed granted.
+
 ## Using signed builds on another Mac
 
 The signing identity never leaves the Mac that created it. The repo holds only source, so pushing commits carries no signature. Any other Mac that builds from the repo signs ad-hoc.
