@@ -4,6 +4,15 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.15.0] - 2026-12-14
+
+### Added
+- **Open in Browser** button in the pad window's toolbar.
+- **Settings › General › Open in Browser uses**: the system default browser, or any browser installed on this Mac.
+
+### Changed
+- Settings is wider, with margins on both sides, and section notes are left-aligned. **Stop the Sound…** gets its own line instead of being squeezed beside the note.
+
 ## [0.14.0] - 2026-12-14
 
 ### Added
@@ -182,7 +191,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.14.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.15.0...HEAD
+[0.15.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.0...v0.12.1

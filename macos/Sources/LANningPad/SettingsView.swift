@@ -76,7 +76,9 @@ struct SettingsView: View {
             HelpView().tabItem { Label("Help", systemImage: "questionmark.circle") }
         }
         // A grouped Form scrolls, so it has no height of its own; without one the window collapses to its title bar.
-        .frame(width: 500, height: 720)
+        .frame(width: 580, height: 740)
+        // Grouped forms otherwise run edge to edge in a tab view.
+        .contentMargins(.horizontal, 20, for: .scrollContent)
         .onAppear(perform: refreshLoginNote)
     }
 
@@ -99,6 +101,8 @@ struct SettingsView: View {
             } footer: {
                 Text("The pad uses plain HTTP: the password and text travel unencrypted. Share only on networks you trust.")
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
             }
             Section {
                 Toggle("Share a folder (read-only)", isOn: $browseEnabled)
@@ -117,6 +121,8 @@ struct SettingsView: View {
             } footer: {
                 Text("Anyone who can open the pad can list and download everything in this folder and its subfolders. Nothing outside it is reachable, and nobody can change files in it. Files dropped on the pad still go to Shared files, not here.")
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
             }
             Section {
                 Picker("After no activity for", selection: $idleTimeout) {
@@ -130,6 +136,8 @@ struct SettingsView: View {
             } footer: {
                 Text("Activity means editing, sharing or downloading a file, or browsing; an open pad that nobody uses doesn't count. Stopping disconnects every device. Start sharing again from the menu or the pad window.")
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
             }
             Section {
                 Toggle("Keep earlier versions of the pad", isOn: $historyOn)
@@ -151,6 +159,8 @@ struct SettingsView: View {
             } footer: {
                 Text("Once the pad has gone 5 seconds without a change, its text is added to the end of the history file with the time. The oldest entries are dropped to stay within the limit. Like the pad, it's a plain text file only you can read. From the command line: lanpad -history-lines 5000.")
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
             }
             HStack {
                 if let problem { Text(problem).foregroundStyle(.red).font(.callout) }
@@ -184,6 +194,14 @@ struct SettingsView: View {
                 Toggle("Show LANning Pad in the Dock", isOn: $settings.showDockIcon)
                     .onChange(of: settings.showDockIcon) { model.applyWindowSettings() }
                 Toggle("Show connected devices (IP address, hostname, MAC)", isOn: $settings.showDevices)
+                Picker("Open in Browser uses", selection: $settings.browser) {
+                    Text(Browsers.defaultName.map { "Default Browser (\($0))" } ?? "Default Browser").tag("")
+                    Divider()
+                    ForEach(Browsers.installed, id: \.bundleID) { b in Text(b.name).tag(b.bundleID) }
+                    if !settings.browser.isEmpty, !Browsers.installed.contains(where: { $0.bundleID == settings.browser }) {
+                        Text("\(settings.browser) (not found)").tag(settings.browser)
+                    }
+                }
             }
             Section("Updates") {
                 Toggle("Check for updates automatically", isOn: Binding(get: { model.updater.automatic },
@@ -202,6 +220,8 @@ struct SettingsView: View {
             } footer: {
                 Text("Click the field, then press keys: a combination such as ⌃⌥⌘L, or modifier keys alone. The menu beside it sets how the shortcut triggers. Shortcuts other than a plain press need Input Monitoring. Esc or ↺ reverts; Delete or ⓧ clears.")
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
             }
         }
         .formStyle(.grouped)

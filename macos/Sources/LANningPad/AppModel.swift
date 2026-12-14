@@ -99,13 +99,13 @@ final class AppModel {
 
     func openInBrowser() {
         guard let port = server.port, let url = URL(string: "http://localhost:\(port)/") else { return }
-        NSWorkspace.shared.open(url)
+        Browsers.open(url, with: settings.browser)
     }
 
     func openBrowsePage() {
         guard server.browsing != nil, let port = server.port,
               let url = URL(string: "http://localhost:\(port)/browse/") else { return }
-        NSWorkspace.shared.open(url)
+        Browsers.open(url, with: settings.browser)
     }
 
     func copyLANLink() {

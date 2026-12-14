@@ -122,6 +122,8 @@ struct AppearanceView: View {
             } footer: {
                 Text("These change the pad window on this Mac. Other devices' browsers keep their own look.")
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
             }
             Section("Colors") {
                 HStack {
@@ -162,6 +164,8 @@ struct AppearanceView: View {
             } footer: {
                 Text("Above 0%, the desktop and other windows show through the pad's background; its text stays solid. Blur frosts what's behind, for easier reading.")
                     .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
             }
             Section("Menu Bar Icon") {
                 HStack(spacing: 18) {

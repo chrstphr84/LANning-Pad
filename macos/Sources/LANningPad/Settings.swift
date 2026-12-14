@@ -25,6 +25,8 @@ final class AppSettings {
     var historyLines: Int { didSet { d.set(historyLines, forKey: "historyLines") } }
     var floatingPad: Bool { didSet { d.set(floatingPad, forKey: "floatingPad") } }
     var showDockIcon: Bool { didSet { d.set(showDockIcon, forKey: "showDockIcon") } }
+    /// Bundle ID of the browser for Open in Browser; empty = the system default.
+    var browser: String { didSet { d.set(browser, forKey: "browser") } }
     // Pad window appearance (see PadAppearance).
     var appearanceMode: String { didSet { d.set(appearanceMode, forKey: "appearanceMode") } }
     var customBackground: Bool { didSet { d.set(customBackground, forKey: "customBackground") } }
@@ -91,6 +93,7 @@ final class AppSettings {
             "historyLines": 1000,
             "floatingPad": false,
             "showDockIcon": false,
+            "browser": "",
             "appearanceMode": "system",
             "customBackground": false,
             "backgroundColor": PadAppearance().background,
@@ -117,6 +120,7 @@ final class AppSettings {
         historyLines = d.integer(forKey: "historyLines")
         floatingPad = d.bool(forKey: "floatingPad")
         showDockIcon = d.bool(forKey: "showDockIcon")
+        browser = d.string(forKey: "browser") ?? ""
         appearanceMode = d.string(forKey: "appearanceMode") ?? "system"
         customBackground = d.bool(forKey: "customBackground")
         backgroundColor = d.string(forKey: "backgroundColor") ?? PadAppearance().background

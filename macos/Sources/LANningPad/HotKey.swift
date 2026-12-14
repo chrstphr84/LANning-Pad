@@ -457,9 +457,10 @@ struct ShortcutRecorder: View {
                     Label("Other apps don't receive this shortcut's key presses, so they don't play an alert sound.", systemImage: "speaker.slash")
                         .foregroundStyle(.secondary)
                 } else {
-                    HStack(spacing: 8) {
+                    VStack(alignment: .leading, spacing: 6) {
                         Label("The app in front may play an alert sound for each press.", systemImage: "speaker.wave.2")
                             .foregroundStyle(.secondary)
+                            .fixedSize(horizontal: false, vertical: true)
                         Button("Stop the Sound…") { monitor.requestAccessibility() }.controlSize(.small)
                             .help("Asks for Accessibility, which lets LANning Pad keep this shortcut's key presses from other apps.")
                     }

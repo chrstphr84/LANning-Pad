@@ -88,7 +88,7 @@ Hold the pointer over it to see the sharing status, the address, any error, and 
 
 It opens a menu with **Show Pad**, **Open in Browser**, **Copy LAN Link**, **Show QR Code…**, **Start/Stop Sharing**, **Settings…**, **About** and **Quit**.
 
-The pad window has the same controls in its toolbar. On a MacBook with a full menu bar, macOS can hide the icon behind the camera notch, so everything also works from the window.
+The pad window has the same controls in its toolbar, including **Open in Browser** (the compass). On a MacBook with a full menu bar, macOS can hide the icon behind the camera notch, so everything also works from the window.
 
 - **Add files…** opens a file picker, and **Download** saves to your Downloads folder.
 - If the port is taken, for example by a `lanpad` started in a terminal you can't find, **Stop Other Server…** shows what holds the port and asks before stopping it.
@@ -119,6 +119,7 @@ With **Settings › General › Show connected devices** on, the toolbar shows h
 - **Keep the pad window on top of other apps**: the pad floats above other windows and appears on every Space.
 - **Show LANning Pad in the Dock**: off by default, since the app lives in the menu bar. With the Dock icon, clicking it shows the pad.
 - **Show connected devices.**
+- **Open in Browser uses**: the system default browser (set in **System Settings › Desktop & Dock**), or one you pick from the browsers installed on this Mac.
 - **Shortcut**: see below.
 
 **⌘,** opens Settings from the pad window, or from the app menu when the Dock icon is on.

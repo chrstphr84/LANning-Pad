@@ -43,6 +43,11 @@ struct PadToolbar: View {
             .help(copied ? "Copied" : "Copy LAN Link")
             .accessibilityLabel("Copy LAN Link")
 
+            Button { model.openInBrowser() } label: { Image(systemName: "safari") }
+                .disabled(!model.server.isRunning)
+                .help("Open in Browser")
+                .accessibilityLabel("Open in Browser")
+
             Button { model.showQR() } label: { Image(systemName: "qrcode") }
                 .help("Show QR Code")
                 .accessibilityLabel("Show QR Code")
