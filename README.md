@@ -1,4 +1,5 @@
 # LANning Pad
+<img width="3600" height="741" alt="lp-banner" src="https://github.com/user-attachments/assets/4c9b1c42-4233-4a02-8060-235e9a20f74e" />
 
 One shared text box for machines on the same network. Run `lanpad` on one machine, then open the URL it prints in a browser on any other machine. Text syncs both ways about once a second and is saved to `~/.lanpad.txt`.
 
