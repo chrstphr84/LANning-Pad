@@ -31,5 +31,16 @@ PASS=$(/usr/bin/openssl rand -hex 16)
 /usr/bin/openssl pkcs12 -export -inkey "$WORK/key.pem" -in "$WORK/cert.pem" -name "$NAME" \
 	-out "$WORK/id.p12" -passout "pass:$PASS"
 security import "$WORK/id.p12" -k "$HOME/Library/Keychains/login.keychain-db" -P "$PASS" -T /usr/bin/codesign
+# Without Apple's tools in the key's partition list, codesign fails with
+# errSecInternalComponent and the keychain dialog reappears however often it's approved.
+PARTITION_CMD="security set-key-partition-list -S apple-tool:,apple:,codesign: -s -t private -l \"$NAME\" \"$HOME/Library/Keychains/login.keychain-db\""
+if [ -t 0 ]; then
+	echo "Letting codesign use the key. Enter your login keychain password:"
+	security set-key-partition-list -S apple-tool:,apple:,codesign: -s -t private -l "$NAME" \
+		"$HOME/Library/Keychains/login.keychain-db" >/dev/null
+else
+	echo "Not run in a terminal, so codesign can't use the key yet. Run this yourself:"
+	echo "  $PARTITION_CMD"
+fi
 echo "Created \"$NAME\". Rebuild with make app; the next build is signed with it."
 echo "Permissions granted to that build carry over to later builds signed the same way."

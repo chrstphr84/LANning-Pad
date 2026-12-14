@@ -23,13 +23,13 @@ The repo already has the pieces:
 
 ## What went wrong the first time
 
-On the first Mac it was tried on, the script created the identity fine. Then every `codesign` with it failed:
+On the first Mac it was tried on, the script created the identity fine, but every `codesign` with it failed:
 
 ```
 errSecInternalComponent
 ```
 
-That error means macOS wanted to ask the user before letting `codesign` use the new private key, and the shell couldn't show that prompt. The prompt needs the user's **login password**, and the user couldn't enter it on that Mac. That Mac still has the identity in its keychain; its builds now fall back to ad-hoc with a warning.
+That error means macOS wanted to ask the user before letting `codesign` use the new private key, and the shell couldn't show that prompt. The prompt needs the user's **login password**, and the user couldn't enter it on that Mac. The fix was setting the key's partition list (see Troubleshooting). Approving in the dialog never stuck, but after the user ran `security set-key-partition-list` there, `codesign` signed with no dialog, including from an agent's shell. `make-signing-cert.sh` now does this step itself.
 
 ## Rules for the agent doing this
 
@@ -51,21 +51,28 @@ Run these in a normal Terminal window on the Mac, not over SSH, so macOS can sho
    ```
    This needs Xcode 16 or later (`xcode-select -p` should print a path) and Go (`go version`).
 
-2. **Create the identity.**
+2. **Create the identity.** The user runs this in their own terminal, because it asks for their password:
    ```bash
    ./macos/make-signing-cert.sh
    ```
+   It imports the identity, then asks for the **login keychain password** in the terminal, so the key's partition list lets `codesign` use it without a dialog. **The user types it**, not the agent. Run without a terminal (by an agent, for example), the script skips that step and prints the `security set-key-partition-list …` command for the user to run.
+
    Expect `1 identity imported.` and then `Created "LANning Pad Local Signing".` Check it:
    ```bash
    security find-identity -p codesigning | grep "LANning Pad"
    ```
    It shows `(CSSMERR_TP_NOT_TRUSTED)`. That's normal for a self-signed certificate and doesn't stop signing. Don't "fix" it by changing trust settings.
 
-3. **Build, and approve key access once.**
+   Quick signing test:
+   ```bash
+   cp /usr/bin/true /tmp/lp-signtest && codesign --force --sign "LANning Pad Local Signing" /tmp/lp-signtest && echo SIGNED
+   ```
+
+3. **Build.**
    ```bash
    ./macos/build-app.sh
    ```
-   macOS asks whether `codesign` may use the key "LANning Pad Local Signing". **The user** enters their login password and chooses **Always Allow**. It may ask twice, once per signing step. If an agent is driving, it should start the build and tell the user to look for the dialog.
+   With the partition list set, there's no dialog, and an agent's shell can build too. If a dialog does appear and keeps returning after the password, see Troubleshooting.
 
    Success is the last line reading:
    ```
@@ -80,7 +87,7 @@ Run these in a normal Terminal window on the Mac, not over SSH, so macOS can sho
    ```
    Expect `Identifier=io.github.chrstphr84.lanningpad`, `Authority=LANning Pad Local Signing`, and a designated requirement naming the identifier and a certificate hash, not `cdhash`.
 
-5. **Build again to prove the approval stuck.** Run `./macos/build-app.sh` a second time. It should finish with no dialog and still say `signed LANning Pad Local Signing`.
+5. **Build again.** Run `./macos/build-app.sh` a second time. It should finish with no dialog and still say `signed LANning Pad Local Signing`.
 
 6. **Install and grant Input Monitoring one last time.**
    ```bash
@@ -92,7 +99,7 @@ Run these in a normal Terminal window on the Mac, not over SSH, so macOS can sho
 
 ## Troubleshooting
 
-**The keychain prompt keeps coming back after the password is entered.** This happened on the first Mac. Each time the password was accepted, the same dialog opened again, and the build failed with `errSecInternalComponent`. There are two likely causes:
+**The keychain prompt keeps coming back after the password is entered.** This happened on the first Mac before the script set the partition list itself, and the partition-list command below fixed it there. Each time the password was accepted, the same dialog opened again, and the build failed with `errSecInternalComponent`. There are two likely causes:
 - The key's *partition list* doesn't include Apple's tools. Since macOS 10.12, a key imported with `security import` can need this. Approving in the dialog doesn't fix it, so it asks forever.
 - The login keychain's password no longer matches the macOS login password, which is common after a password change on a managed Mac. Then the dialog rejects the password silently and asks again.
 
@@ -138,7 +145,7 @@ What does carry over is the signed app. To run a signed build on a Mac without t
 
 1. Build on the Mac with the identity and publish a release (`make publish-release`).
 2. On the other Mac, install that release, either with **Check for Updates…** or by downloading `LANning-Pad.zip`.
-3. Grant Input Monitoring once for the first signed release. Later releases signed with the same identity should keep it. macOS checks the designated requirement (`identifier "io.github.chrstphr84.lanningpad" and certificate root = H"<hash>"`), which compares hashes and doesn't need that Mac to trust the certificate. This is expected to work, but hasn't been tested across Macs yet.
+3. Grant Input Monitoring once for the first signed release. Later releases signed with the same identity should keep it. macOS checks the designated requirement (`identifier "io.github.chrstphr84.lanningpad" and certificate leaf = H"<hash>"`), which compares hashes and doesn't need that Mac to trust the certificate. This is expected to work, but hasn't been tested across Macs yet.
 
 On that other Mac:
 - **Don't run `make app` or `make install-app`.** A local build is ad-hoc and replaces the signed copy, so permissions are lost again. Take that Mac's copy only from releases.
