@@ -4,6 +4,12 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+### Added
+- `docs/SIGNING-SETUP.md`: step-by-step setup of the local signing identity, with troubleshooting.
+
+### Changed
+- `build-app.sh` falls back to ad-hoc signing, with a warning, when the local signing identity can't be used, instead of failing the build.
+
 ## [0.11.0] - 2026-12-13
 
 ### Added

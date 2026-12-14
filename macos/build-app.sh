@@ -36,7 +36,22 @@ IDENTITY=${LANPAD_SIGN_IDENTITY:-}
 if [ -z "$IDENTITY" ] && security find-identity -p codesigning 2>/dev/null | grep -q '"LANning Pad Local Signing"'; then
 	IDENTITY="LANning Pad Local Signing"
 fi
-codesign --force --sign "${IDENTITY:--}" "$APP/Contents/MacOS/lanpad"
-codesign --force --sign "${IDENTITY:--}" "$APP"
+sign() {
+	codesign --force --sign "$1" "$APP/Contents/MacOS/lanpad" && codesign --force --sign "$1" "$APP"
+}
+SIGNED_WITH=ad-hoc
+if [ -n "$IDENTITY" ] && [ "$IDENTITY" != "-" ]; then
+	# errSecInternalComponent here usually means macOS wanted to ask before codesign could
+	# use the key and couldn't show the prompt (e.g. an SSH or agent shell). See
+	# docs/SIGNING-SETUP.md. Fall back to ad-hoc so the build still finishes.
+	if sign "$IDENTITY"; then
+		SIGNED_WITH=$IDENTITY
+	else
+		echo "warning: couldn't sign with \"$IDENTITY\"; signing ad-hoc instead (see docs/SIGNING-SETUP.md)" >&2
+		sign -
+	fi
+else
+	sign -
+fi
 codesign --verify --deep --strict "$APP"
-echo "Built $APP ($VERSION, signed ${IDENTITY:-ad-hoc})"
+echo "Built $APP ($VERSION, signed $SIGNED_WITH)"

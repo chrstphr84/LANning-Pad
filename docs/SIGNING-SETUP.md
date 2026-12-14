@@ -1,0 +1,130 @@
+# Setting up local code signing
+
+This is a handoff for whoever, person or coding agent, sets up stable signing for LANning Pad on a Mac. Read all of it before running anything.
+
+## Why this exists
+
+Builds are ad-hoc signed by default. macOS stores privacy permissions (Input Monitoring in particular, which the app's advanced Show Pad shortcuts need) against a code signature. An ad-hoc signature's designated requirement is the build's exact hash:
+
+```
+designated => cdhash H"4ed3ada8…"
+```
+
+So every new build counts as a new app, and Input Monitoring has to be granted again after each update.
+
+Signing with a certificate changes the designated requirement to "this bundle ID, signed by this certificate". That stays the same from build to build, so a permission granted once carries over to later builds signed the same way.
+
+The repo already has the pieces:
+
+| File | What it does |
+|---|---|
+| `macos/make-signing-cert.sh` | Creates a self-signed code-signing identity, **"LANning Pad Local Signing"** (RSA 2048, 10 years, EKU codeSigning), and imports it into the login keychain. Does nothing if it already exists. |
+| `macos/build-app.sh` | Signs with `$LANPAD_SIGN_IDENTITY` if set, otherwise with "LANning Pad Local Signing" if it's in the keychain, otherwise ad-hoc. If signing with an identity fails, it prints a warning and falls back to ad-hoc. The last line says which was used. |
+
+## What went wrong the first time
+
+On the first Mac it was tried on, the script created the identity fine. Then every `codesign` with it failed:
+
+```
+errSecInternalComponent
+```
+
+That error means macOS wanted to ask the user before letting `codesign` use the new private key, and the shell couldn't show that prompt. The prompt needs the user's **login password**, and the user couldn't enter it on that Mac. That Mac still has the identity in its keychain; its builds now fall back to ad-hoc with a warning.
+
+## Rules for the agent doing this
+
+- **Never type, ask for, store or script the user's login password.** That includes `security unlock-keychain -p …` and `security set-key-partition-list -k <password>`. The user approves key access themselves in the macOS dialog.
+- **Never click or answer macOS permission dialogs** for the user: keychain access, Input Monitoring, firewall, "Quit & Reopen". Say which dialog is waiting and let them answer it.
+- Use only the self-signed "LANning Pad Local Signing" identity. Don't use any other certificate in the keychain (for example an employer's Apple Development certificate), even if `security find-identity` lists it.
+- Don't run `tccutil reset` or change privacy settings without the user's explicit OK each time.
+- Don't quit or restart the user's running copy of LANning Pad without asking.
+- Commits: run `git config user.email` first. It must be `christophernoel@gmail.com` (set it repo-local if not). No co-author or "generated with" lines in commit messages.
+
+## Steps
+
+Run these in a normal Terminal window on the Mac, not over SSH, so macOS can show the keychain prompt.
+
+1. **Get the code.**
+   ```bash
+   git clone https://github.com/chrstphr84/lanning-pad.git && cd lanning-pad
+   git config user.email christophernoel@gmail.com
+   ```
+   This needs Xcode 16 or later (`xcode-select -p` should print a path) and Go (`go version`).
+
+2. **Create the identity.**
+   ```bash
+   ./macos/make-signing-cert.sh
+   ```
+   Expect `1 identity imported.` and then `Created "LANning Pad Local Signing".` Check it:
+   ```bash
+   security find-identity -p codesigning | grep "LANning Pad"
+   ```
+   It shows `(CSSMERR_TP_NOT_TRUSTED)`. That's normal for a self-signed certificate and doesn't stop signing. Don't "fix" it by changing trust settings.
+
+3. **Build, and approve key access once.**
+   ```bash
+   ./macos/build-app.sh
+   ```
+   macOS asks whether `codesign` may use the key "LANning Pad Local Signing". **The user** enters their login password and chooses **Always Allow**. It may ask twice, once per signing step. If an agent is driving, it should start the build and tell the user to look for the dialog.
+
+   Success is the last line reading:
+   ```
+   Built dist/LANning Pad.app (<version>, signed LANning Pad Local Signing)
+   ```
+   If it says `signed ad-hoc` with a warning above it, see Troubleshooting.
+
+4. **Confirm the signature.**
+   ```bash
+   codesign -dvv "dist/LANning Pad.app" 2>&1 | grep -E "^(Identifier|Authority)"
+   codesign -d -r- "dist/LANning Pad.app"
+   ```
+   Expect `Identifier=io.github.chrstphr84.lanningpad`, `Authority=LANning Pad Local Signing`, and a designated requirement naming the identifier and a certificate hash, not `cdhash`.
+
+5. **Build again to prove the approval stuck.** Run `./macos/build-app.sh` a second time. It should finish with no dialog and still say `signed LANning Pad Local Signing`.
+
+6. **Install and grant Input Monitoring one last time.**
+   ```bash
+   make install-app
+   ```
+   This quits a running LANning Pad, replaces `/Applications/LANning Pad.app`, and reopens it. Ask the user before running it if the app is open. Then the user opens Settings › General and clicks **Allow…** next to the shortcut, or turns on LANning Pad in System Settings › Privacy & Security › Input Monitoring. If an older LANning Pad entry is already in that list, remove it with **−** first.
+
+7. **Prove permissions survive an update.** Bump nothing. Just rebuild (`./macos/build-app.sh`) and reinstall (`make install-app`). The Input Monitoring switch should still be on, and Settings should no longer show **Allow…**. A tap or long-press shortcut should open the pad. That's the whole point: before this, a rebuild lost the permission.
+
+## Troubleshooting
+
+**`errSecInternalComponent` again, with no dialog.** The shell can't show UI: an SSH session, `tmux` started before login, or a sandboxed agent shell. Run step 3 in Terminal.app on the Mac itself. If it still fails there, the user can open Keychain Access, find the private key "LANning Pad Local Signing" under login › Keys, open **Get Info › Access Control**, and add `/usr/bin/codesign`. Or they can run this command themselves; it asks for their password in the terminal:
+```bash
+security set-key-partition-list -S apple-tool:,apple: -s ~/Library/Keychains/login.keychain-db
+```
+
+**The keychain is locked.** `security show-keychain-info ~/Library/Keychains/login.keychain-db` errors. The user unlocks it by logging in, or in Keychain Access. Don't unlock it with a password on the command line.
+
+**Starting over.** Remove the identity, then rerun step 2:
+```bash
+security delete-identity -c "LANning Pad Local Signing" ~/Library/Keychains/login.keychain-db
+```
+Builds signed with a new identity count as a different app again, so Input Monitoring needs one more grant.
+
+**Signing ad-hoc on purpose.** `LANPAD_SIGN_IDENTITY=- ./macos/build-app.sh`
+
+## Releases
+
+`make publish-release` uploads whatever `dist/` holds, so a release built on this Mac is signed with this Mac's identity.
+
+That should help: anyone updating from one such release to the next keeps their permissions, on any Mac. Not verified yet, though. On another Mac the certificate isn't trusted, and keeping permissions should depend on the signature matching, not on trust.
+
+The other effects:
+- The first build signed this way is a new identity for everyone, so users grant Input Monitoring once more after that update.
+- Gatekeeper still treats a downloaded app as from an unidentified developer, the same as ad-hoc.
+
+Before relying on it:
+- Do all releases from the Mac that holds the identity. A release built elsewhere is ad-hoc or signed with a different identity, and everyone loses permissions again.
+- Export the identity (Keychain Access › right-click › Export, `.p12` with a password) to a safe place. Losing it means a new identity and one more grant for everyone. Never commit the `.p12` to the repo.
+
+The release process is in the project notes: bump `VERSION`, update CHANGELOG/README/MANUAL/ROADMAP, `make test`, `./macos/build-app.sh`, commit, annotated tag `vX.Y.Z`, push main and the tag, then `make publish-release`. Ask the user before publishing.
+
+## Done means
+
+- `security find-identity -p codesigning` lists "LANning Pad Local Signing".
+- Two builds in a row say `signed LANning Pad Local Signing`, and the second shows no dialog.
+- After a rebuild and reinstall, Input Monitoring is still granted and the advanced shortcut works with no new **Allow…**.

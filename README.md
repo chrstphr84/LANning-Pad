@@ -105,7 +105,7 @@ make release-assets # dist/LANning-Pad.zip plus every lanpad binary
 make publish-release # GitHub release for the pushed VERSION tag, notes from CHANGELOG.md
 ```
 
-`macos/make-signing-cert.sh` creates a local signing identity once. Builds signed with it keep macOS permissions such as Input Monitoring across updates; ad-hoc builds don't.
+`macos/make-signing-cert.sh` creates a local signing identity once. Builds signed with it keep macOS permissions such as Input Monitoring across updates; ad-hoc builds don't. Setup steps and troubleshooting are in [docs/SIGNING-SETUP.md](docs/SIGNING-SETUP.md).
 
 ```
 ```

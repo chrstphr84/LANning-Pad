@@ -139,7 +139,7 @@ From source, `make install-app` builds the app, quits the copy in Applications i
 
 macOS remembers permissions such as Input Monitoring for one specific signature. The app is signed without an Apple Developer certificate, so each build has a new signature, and after an update you may need to allow Input Monitoring again (see [Show Pad shortcut](#show-pad-shortcut)).
 
-When you build from source, a local signing certificate avoids this: run `macos/make-signing-cert.sh` once. It creates "LANning Pad Local Signing" in your login keychain, and every later `make app` is signed with it, so permissions carry over between your builds. It's trusted only on that Mac.
+When you build from source, a local signing certificate avoids this: run `macos/make-signing-cert.sh` once. It creates "LANning Pad Local Signing" in your login keychain, and every later `make app` is signed with it, so permissions carry over between your builds. It's trusted only on that Mac. Setup steps and troubleshooting: [docs/SIGNING-SETUP.md](docs/SIGNING-SETUP.md).
 
 ### The command-line tool
 
