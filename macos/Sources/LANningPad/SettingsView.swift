@@ -15,6 +15,8 @@ struct SettingsView: View {
     @State private var browseEnabled: Bool
     @State private var browseFolder: String
     @State private var browseHidden: Bool
+    @State private var idleTimeout: Int
+    @State private var maxDuration: Int
     @State private var loginOn = LoginItem.isEnabled
     @State private var loginNote: String?
 
@@ -29,7 +31,12 @@ struct SettingsView: View {
         _browseEnabled = State(initialValue: settings.browseEnabled)
         _browseFolder = State(initialValue: settings.browseFolder)
         _browseHidden = State(initialValue: settings.browseHidden)
+        _idleTimeout = State(initialValue: settings.idleTimeoutMinutes)
+        _maxDuration = State(initialValue: settings.maxDurationMinutes)
     }
+
+    private static let idleChoices = [0, 5, 15, 30, 60, 120]
+    private static let durationChoices = [0, 30, 60, 120, 240, 480]
 
     private var savedPassword: String { settings.password }
     private var dirty: Bool {
@@ -37,6 +44,7 @@ struct SettingsView: View {
             || requirePassword != settings.requirePassword || (requirePassword && password != savedPassword)
             || browseEnabled != settings.browseEnabled || browseFolder != settings.browseFolder
             || browseHidden != settings.browseHidden
+            || idleTimeout != settings.idleTimeoutMinutes || maxDuration != settings.maxDurationMinutes
     }
     private var problem: String? {
         if !(1...65535).contains(port) { return "Port must be between 1 and 65535." }
@@ -57,6 +65,7 @@ struct SettingsView: View {
         TabView {
             sharingTab.tabItem { Label("Sharing", systemImage: "antenna.radiowaves.left.and.right") }
             generalTab.tabItem { Label("General", systemImage: "gearshape") }
+            HelpView().tabItem { Label("Help", systemImage: "questionmark.circle") }
         }
         // A grouped Form scrolls, so it has no height of its own; without one the window collapses to its title bar.
         .frame(width: 500, height: 720)
@@ -101,6 +110,19 @@ struct SettingsView: View {
                 Text("Anyone who can open the pad can list and download everything in this folder and its subfolders. Nothing outside it is reachable, and nobody can change files in it. Files dropped on the pad still go to Shared files, not here.")
                     .foregroundStyle(.secondary)
             }
+            Section {
+                Picker("After no activity for", selection: $idleTimeout) {
+                    ForEach(Self.idleChoices, id: \.self) { Text($0 == 0 ? "Never" : ServerController.minutes($0)).tag($0) }
+                }
+                Picker("After sharing for", selection: $maxDuration) {
+                    ForEach(Self.durationChoices, id: \.self) { Text($0 == 0 ? "Never" : ServerController.minutes($0)).tag($0) }
+                }
+            } header: {
+                Text("Stop Sharing Automatically")
+            } footer: {
+                Text("Activity means editing, sharing or downloading a file, or browsing; an open pad that nobody uses doesn't count. Stopping disconnects every device. Start sharing again from the menu or the pad window.")
+                    .foregroundStyle(.secondary)
+            }
             HStack {
                 if let problem { Text(problem).foregroundStyle(.red).font(.callout) }
                 Spacer()
@@ -127,6 +149,13 @@ struct SettingsView: View {
                     }
                 }
             }
+            Section("Window and Menu Bar") {
+                Toggle("Keep the pad window on top of other apps", isOn: $settings.floatingPad)
+                    .onChange(of: settings.floatingPad) { model.applyWindowSettings() }
+                Toggle("Show LANning Pad in the Dock", isOn: $settings.showDockIcon)
+                    .onChange(of: settings.showDockIcon) { model.applyWindowSettings() }
+                Toggle("Show connected devices (IP address, hostname, MAC)", isOn: $settings.showDevices)
+            }
             Section {
                 ShortcutRecorder(title: "Show Pad", shortcut: $settings.shortcut)
             } header: {
@@ -148,6 +177,8 @@ struct SettingsView: View {
         settings.browseEnabled = browseEnabled
         settings.browseFolder = browseFolder
         settings.browseHidden = browseHidden
+        settings.idleTimeoutMinutes = idleTimeout
+        settings.maxDurationMinutes = maxDuration
         model.applyServerSettings()
     }
 

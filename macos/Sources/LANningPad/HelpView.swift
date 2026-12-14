@@ -1,0 +1,46 @@
+import SwiftUI
+
+/// Settings › Help: the essentials, with links to the full manual.
+struct HelpView: View {
+    private static let repo = "https://github.com/chrstphr84/lanning-pad"
+
+    var body: some View {
+        Form {
+            Section("Getting Started") {
+                topic("Share", "Start Sharing, then open the address shown in the pad window (or scan Show QR Code) on your other device. Everyone sees and edits the same text. It's saved on this Mac.")
+                topic("Files", "Drop files on the pad, or use Add files…, on any device. They appear under Shared files for every device to download, and are removed after 24 hours.")
+                topic("Browse Folder", "Settings › Sharing can list one folder read-only, with downloads, at /browse/.")
+            }
+            Section("Keeping It Private") {
+                topic("Password", "Turn on Require a password so only people who know it can open the pad. The pad uses plain HTTP, so share only on networks you trust.")
+                topic("This Mac only", "Limits the pad to this Mac, for example while traveling.")
+                topic("Stop automatically", "Settings › Sharing can stop sharing after a period with no activity, or after a set time.")
+                topic("Devices", "The toolbar's device count and the menu list every device that has opened the pad, with its address.")
+            }
+            Section("Shortcut") {
+                topic("Show Pad", "Settings › General. A plain key combination works right away. Double-tap, triple-tap, long press, modifier-only and left/right shortcuts need Input Monitoring. After updating the app, if such a shortcut stops working, remove LANning Pad in System Settings › Privacy & Security › Input Monitoring and allow it again.")
+            }
+            Section("Command Line") {
+                topic("lanpad", "The same server without the app: run lanpad --help in Terminal for every option. The app and lanpad shouldn't use the same port at once.")
+            }
+            Section {
+                HStack {
+                    Link("Manual", destination: URL(string: Self.repo + "/blob/main/MANUAL.md")!)
+                    Spacer()
+                    Link("What's New", destination: URL(string: Self.repo + "/blob/main/CHANGELOG.md")!)
+                    Spacer()
+                    Link("Report a Problem", destination: URL(string: Self.repo + "/issues")!)
+                }
+            }
+        }
+        .formStyle(.grouped)
+    }
+
+    private func topic(_ title: String, _ text: String) -> some View {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(title).fontWeight(.semibold)
+            Text(text).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(.vertical, 2)
+    }
+}

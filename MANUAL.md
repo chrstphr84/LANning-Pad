@@ -1,0 +1,164 @@
+# LANning Pad Manual
+
+LANning Pad is one shared text pad, plus file handoff, for devices on the same network: a phone, a tablet, a test machine you erase often, another computer. One machine hosts it. Every other device opens a web page, with nothing to install on them.
+
+There are two ways to host it, and they do the same job:
+
+- **The Mac app** (`LANning Pad.app`) lives in the menu bar, with a pad window, Settings and a QR code.
+- **The command-line tool** (`lanpad`) runs on macOS, Linux or Windows without the app. You start it in a terminal, and it prints the addresses to open.
+
+Don't run both on the same port at once.
+
+- [The pad](#the-pad)
+- [Shared files](#shared-files)
+- [Browse Folder](#browse-folder)
+- [Keeping it private](#keeping-it-private)
+- [The Mac app](#the-mac-app)
+- [The command-line tool](#the-command-line-tool)
+- [Troubleshooting](#troubleshooting)
+
+## The pad
+
+Open the host's address (for example `http://192.168.1.10:8001`) in any browser. Everyone sees the same text, and changes sync about once a second. The text is saved on the host, by default in `~/.lanpad.txt`.
+
+- The status in the bottom corner says **Saving…**, **Saved to host** or **Unsaved**. If the host can't be reached, your text stays in the page and saves when the host is back.
+- If two devices edit at once, the second to save sees a banner and chooses **Keep my version** or **Load host copy**. Nothing is overwritten without that choice.
+- **Copy text** copies the whole pad, which is handy on a phone.
+
+## Shared files
+
+Drag files onto the pad, or use **Add files…** (on a phone, that's the way). They appear under **Shared files** on every device, with **Download** and **Remove**. Removing a file removes it for everyone, so it asks for a second click.
+
+- Files are kept apart from the pad text and from your own folders, in `~/.lanpad-files`, under random names, so a file's name can't write anywhere else on the host.
+- Limits: 1 GB per file, 4 GB in total. Files are removed after 24 hours. All three are adjustable on the command line.
+- Folders can't be shared directly. Zip them first.
+
+## Browse Folder
+
+The host can list one folder read-only, with downloads, at `/browse/`. It replaces running `python -m http.server` next to the pad. A **Browse** link appears in the pad's footer while a folder is shared.
+
+- Subfolders open, and files download when clicked. Nothing on the page can change, upload or delete files.
+- Nothing outside the folder is reachable, including through symlinks.
+- Hidden files (names starting with `.`) are left out unless you include them.
+- With browsing off, the page and every link into it return "not found".
+
+Turn it on in the app under **Settings › Sharing › Browse Folder**, or with `lanpad -browse ~/Builds`.
+
+## Keeping it private
+
+The pad uses plain HTTP: text, files and the password travel unencrypted. Use it on networks you trust, such as your home or lab network, not shared or public Wi-Fi.
+
+- **Password.** With a password, browsers show a sign-in prompt. Leave the username blank and enter the password. Links and QR codes never include it.
+- **This machine only.** Limits the pad to the host itself (`-bind 127.0.0.1`, or **This Mac only** in the app).
+- **Stop automatically.** Sharing can stop after a period with no activity, or after a fixed time. Activity means editing, sharing or downloading a file, or browsing. An open pad that nobody touches doesn't count. Stopping disconnects every device.
+- **See who's connected.** The app lists every device that has opened the pad, and `lanpad` prints a line when one connects.
+
+## The Mac app
+
+Install it by copying `LANning Pad.app` to Applications, or with `make install-app` from the source folder. The first time sharing starts, macOS asks whether `lanpad` may accept incoming connections. Click **Allow**, or other devices can't connect.
+
+### Menu bar and pad window
+
+The menu bar icon opens a menu with **Show Pad**, **Open in Browser**, **Copy LAN Link**, **Show QR Code…**, **Start/Stop Sharing**, **Settings…**, **About** and **Quit**.
+
+The pad window has the same controls in its toolbar. On a MacBook with a full menu bar, macOS can hide the icon behind the camera notch, so everything also works from the window.
+
+- **Add files…** opens a file picker, and **Download** saves to your Downloads folder.
+- If the port is taken, for example by a `lanpad` started in a terminal you can't find, **Stop Other Server…** shows what holds the port and asks before stopping it.
+- When several networks are available (Wi-Fi, Ethernet, VPN, virtual machines), **Share Address** in the menu chooses which address goes in links and QR codes.
+
+### Connected devices
+
+With **Settings › General › Show connected devices** on, the toolbar shows how many other devices are connected. Click it to see each device's type and browser, IP address, hostname and MAC address. The menu has the same list under **Devices**, with Copy commands.
+
+- A device counts as connected while its pad is open. Devices stay in the list, with the time they were last seen, until sharing stops.
+- Hostnames come from the network's reverse DNS, and MAC addresses from this Mac's ARP table, so either can be missing. Phones often use a private MAC address for each network.
+- Devices that fail the password aren't listed.
+
+### Settings
+
+**Sharing.** These settings restart sharing when applied:
+
+- port, **This Mac only**, and the pad file
+- password
+- Browse Folder
+- **Stop Sharing Automatically**: after no activity, after a fixed time, or both
+
+**General**
+
+- Start sharing, and show the pad, when the app opens.
+- **Start at login.**
+- **Keep the pad window on top of other apps**: the pad floats above other windows and appears on every Space.
+- **Show LANning Pad in the Dock**: off by default, since the app lives in the menu bar. With the Dock icon, clicking it shows the pad.
+- **Show connected devices.**
+- **Shortcut**: see below.
+
+**Help** summarizes this manual and links to it.
+
+### Show Pad shortcut
+
+The default is ⌃⌥⌘L. To change it, open **Settings › General**, click the field, and press the keys:
+
+- A combination must include ⌃, ⌥ or ⌘, so ordinary typing can't set it off.
+- To use modifiers alone, press them and let go, for example ⌥, or ⌃⌥ together.
+- Esc, the ↺ button, or a click elsewhere keeps the previous shortcut. Delete or ⓧ clears it.
+
+The menu beside the field sets how it triggers: **Press**, **Double-tap**, **Triple-tap** or **Long press**. **Left and right keys are different** makes only the side you recorded count, for example right ⌥. The field then shows a small L or R under each modifier.
+
+A plain press of a combination needs no permission. Every other kind needs **Input Monitoring**, which lets the app see key presses without changing them. The line under the field says whether the shortcut needs it and whether it's in effect, with **Allow…** when it's missing.
+
+The app is signed without an Apple Developer certificate, so macOS treats each new build as a different app. After updating, if the line says Input Monitoring is needed even though the switch in **System Settings › Privacy & Security › Input Monitoring** is on:
+
+1. Remove LANning Pad from that list with **−**.
+2. Quit and reopen the app.
+3. Click **Allow…** again.
+
+## The command-line tool
+
+`lanpad` is the same server, without the app. Run `lanpad --help` for every option. It needs no installation beyond the single binary.
+
+```
+lanpad                                   share on port 8001 to the whole network
+lanpad -open                             also open the pad in this machine's browser
+lanpad -password mysecret                require a password (or set LANPAD_PASSWORD)
+lanpad -bind 127.0.0.1                   only this machine can connect
+lanpad -port 9000 -file ~/notes/pad.txt  another port and pad file
+lanpad -browse ~/Builds                  also list ~/Builds read-only at /browse/
+lanpad -idle-timeout 30m                 stop after 30 minutes with no activity
+lanpad -max-duration 4h                  stop 4 hours after starting
+lanpad -keep-files 0                     keep shared files until removed (default 24h)
+lanpad -quiet                            don't print a line when a device connects
+lanpad -version
+```
+
+Options can be written with one dash or two (`-open` or `--open`). Durations use Go's format: `90s`, `30m`, `4h`, `1h30m`.
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `-port` | `8001` | Port to listen on. |
+| `-bind` | `0.0.0.0` | Address to listen on. `127.0.0.1` means this machine only. |
+| `-file` | `~/.lanpad.txt` | File the pad is saved to. |
+| `-password` | `$LANPAD_PASSWORD` | Require this password. Prefer the environment variable: a flag is visible to other users through `ps`. |
+| `-open` | off | Open the pad in this machine's browser after starting. |
+| `-files-dir` | `~/.lanpad-files` | Folder shared files are kept in. |
+| `-max-file-mb` | `1024` | Largest file that can be shared, in MB. |
+| `-max-total-mb` | `4096` | Total size of all shared files, in MB. |
+| `-keep-files` | `24h` | Remove shared files after this long. `0` keeps them until removed. |
+| `-browse` | off | Share this folder read-only at `/browse/`. |
+| `-browse-hidden` | off | Include hidden files on the Browse page. |
+| `-idle-timeout` | off | Stop after this long with nothing edited, shared, downloaded or browsed. |
+| `-max-duration` | off | Stop this long after starting. |
+| `-quiet` | off | Don't print a line when a new device connects. |
+| `-version` | | Print the version and exit. |
+
+While it runs, `lanpad` prints a line for each device that connects, with its address, type and browser, and its hostname and MAC address when available. Press Ctrl+C to stop.
+
+On macOS, the first run asks whether to allow incoming connections. Click **Allow**. A binary downloaded or AirDropped to another Mac is quarantined by Gatekeeper. Clear it with `xattr -d com.apple.quarantine lanpad`.
+
+## Troubleshooting
+
+- **Other devices can't connect.** Check that both are on the same network, that macOS allowed incoming connections for `lanpad` (System Settings › Network › Firewall › Options), and that **This Mac only** is off. Guest Wi-Fi networks often block devices from reaching each other.
+- **"Port … is already in use."** Another `lanpad` (or another program) holds the port. In the app, choose **Stop Other Server…**, or pick another port.
+- **A download says "network error" or "check internet connection".** The page belongs to a server that has stopped. Reload the page, or open the current address from the app.
+- **The shortcut doesn't work.** See [Show Pad shortcut](#show-pad-shortcut). Some apps turn on Secure Keyboard Entry (Terminal's setting, some password managers and password fields), which hides key presses from every app until it's turned off. Plain key combinations aren't affected.
+- **Diagnosing a shortcut.** Run `defaults write io.github.chrstphr84.lanningpad debugShortcuts -bool true`, then quit and reopen the app, and try the shortcut. Then run `log show --last 5m --predicate 'subsystem == "io.github.chrstphr84.lanningpad"'` to see what the app received.

@@ -16,6 +16,7 @@ import (
 	"path/filepath"
 	"runtime"
 	"strings"
+	"sync"
 	"syscall"
 	"time"
 )
@@ -53,8 +54,36 @@ func openBrowser(url string) error {
 	return cmd.Start()
 }
 
+const usageText = `LANning Pad %s: one shared text pad, plus file handoff, for devices on the same network.
+
+Usage:
+  lanpad [options]
+
+Starts a small web server and prints the addresses to open on your other devices
+(phone, tablet, a test machine, another computer). Everyone who opens the page sees
+and edits the same text; it is saved to a file on this machine. Devices can also
+drop files on the page to hand them to each other. Press Ctrl+C to stop.
+
+Examples:
+  lanpad                                  share on port 8001 to the whole network
+  lanpad -password mysecret -open         require a password; open the pad here too
+  lanpad -bind 127.0.0.1                  only this machine can connect
+  lanpad -browse ~/Builds                 also list ~/Builds read-only at /browse/
+  lanpad -idle-timeout 30m -max-duration 4h
+                                          stop after 30 min unused, or 4 hours at most
+
+The pad uses plain HTTP: text, files and the password travel unencrypted, so use it
+on networks you trust. Full manual: https://github.com/chrstphr84/lanning-pad/blob/main/MANUAL.md
+
+Options (each can be written with - or --):
+`
+
 func main() {
 	home, _ := os.UserHomeDir()
+	flag.Usage = func() {
+		fmt.Fprintf(flag.CommandLine.Output(), usageText, version)
+		flag.PrintDefaults()
+	}
 	port := flag.Int("port", 8001, "port to listen on")
 	bind := flag.String("bind", "0.0.0.0", "address to listen on (127.0.0.1 = this machine only)")
 	file := flag.String("file", filepath.Join(home, ".lanpad.txt"), "file the pad is saved to")
@@ -67,6 +96,10 @@ func main() {
 	browseDir := flag.String("browse", "", "share this folder read-only on a Browse page (empty = off)")
 	browseHidden := flag.Bool("browse-hidden", false, "include hidden files (names starting with .) on the Browse page")
 	open := flag.Bool("open", false, "open the pad in this machine's default browser after starting")
+	idleTimeout := flag.Duration("idle-timeout", 0,
+		"stop sharing after this long with nothing edited, shared, downloaded or browsed, e.g. 30m (0 = never)")
+	maxDuration := flag.Duration("max-duration", 0, "stop sharing this long after starting, e.g. 4h (0 = never)")
+	quiet := flag.Bool("quiet", false, "don't print a line when a new device connects")
 	supervised := flag.Bool("supervised", false,
 		"for the macOS companion: print JSON events on stdout and exit when stdin closes")
 	showVersion := flag.Bool("version", false, "print version and exit")
@@ -119,12 +152,60 @@ func main() {
 	}
 	actualPort := ln.Addr().(*net.TCPAddr).Port
 
-	srv := &http.Server{Handler: newHandler(p, fs, br, *password), ReadHeaderTimeout: 10 * time.Second}
+	tr := newTracker()
+	srv := &http.Server{Handler: newHandler(p, fs, br, *password, tr), ReadHeaderTimeout: 10 * time.Second}
+	started := time.Now()
+	stop := func(reason string) {
+		if *supervised {
+			emit(map[string]any{"event": "stopped", "reason": reason})
+		} else if reason == "idle" {
+			fmt.Printf("Stopped: nothing happened for %s (-idle-timeout).\n", *idleTimeout)
+		} else {
+			fmt.Printf("Stopped: sharing ran for %s (-max-duration).\n", *maxDuration)
+		}
+		os.Exit(0)
+	}
+	if *idleTimeout > 0 || *maxDuration > 0 {
+		go func() {
+			for range time.Tick(time.Second) {
+				if r := stopReason(time.Since(started), tr.idleFor(), *maxDuration, *idleTimeout); r != "" {
+					stop(r)
+				}
+			}
+		}()
+	}
 
 	if *supervised {
+		// Device list for the app; the change notification is coalesced so a burst of requests
+		// sends one event. Devices going quiet are picked up by the periodic check.
+		changed := make(chan struct{}, 1)
+		tr.onChange = func() {
+			select {
+			case changed <- struct{}{}:
+			default:
+			}
+		}
+		go func() {
+			last := ""
+			tick := time.NewTicker(5 * time.Second)
+			for {
+				select {
+				case <-changed:
+				case <-tick.C:
+				}
+				list := tr.snapshot()
+				b, _ := json.Marshal(clientsSignature(list))
+				if string(b) != last {
+					last = string(b)
+					emit(map[string]any{"event": "clients", "clients": list})
+				}
+			}
+		}()
+
 		emit(map[string]any{
 			"event": "ready", "version": version, "port": actualPort, "bind": *bind,
 			"file": *file, "filesDir": *filesDir, "browse": *browseDir, "password": *password != "",
+			"idleTimeout": idleTimeout.Seconds(), "maxDuration": maxDuration.Seconds(),
 		})
 		// The companion holds our stdin open; EOF means it quit or crashed, so don't outlive it.
 		go func() {
@@ -150,7 +231,33 @@ func main() {
 	} else {
 		fmt.Println("No password set: anyone on the network can read and edit the pad.")
 	}
+	if *idleTimeout > 0 {
+		fmt.Printf("Stops after %s with nothing edited, shared or downloaded.\n", *idleTimeout)
+	}
+	if *maxDuration > 0 {
+		fmt.Printf("Stops at %s at the latest.\n", started.Add(*maxDuration).Format("15:04"))
+	}
 	fmt.Println("Press Ctrl+C to stop.")
+	if !*quiet {
+		var mu sync.Mutex
+		announced := map[string]string{}
+		tr.onChange = func() {
+			mu.Lock()
+			defer mu.Unlock()
+			for _, c := range tr.snapshot() {
+				line := describeClient(c)
+				if c.Self || announced[c.IP] == line {
+					continue
+				}
+				verb := "Connected"
+				if _, ok := announced[c.IP]; ok {
+					verb = "Details"
+				}
+				announced[c.IP] = line
+				fmt.Printf("%s %s: %s\n", time.Now().Format("15:04:05"), verb, line)
+			}
+		}
+	}
 
 	if *open {
 		host := *bind
@@ -166,7 +273,34 @@ func main() {
 	log.Fatal(srv.Serve(ln))
 }
 
+// clientsSignature is what the app shows; lastSeen changes every poll, so it's left out.
+func clientsSignature(list []client) []string {
+	out := make([]string, len(list))
+	for i, c := range list {
+		out[i] = fmt.Sprint(c.IP, c.Device, c.Hostname, c.MAC, c.Active)
+	}
+	return out
+}
+
+// describeClient is the terminal's one-line form: "192.168.1.20 (iPhone · Safari) jane-iphone.local 3a:…".
+func describeClient(c client) string {
+	s := c.IP + " (" + c.Device + ")"
+	if c.Hostname != "" {
+		s += " " + c.Hostname
+	}
+	if c.MAC != "" {
+		s += " " + c.MAC
+	}
+	return s
+}
+
+var emitMu sync.Mutex
+
+// emit writes one JSON event line for the Mac app. Events come from several goroutines,
+// and a line can be longer than a pipe's atomic write size, so writes are serialized.
 func emit(v map[string]any) {
 	b, _ := json.Marshal(v)
-	fmt.Println(string(b))
+	emitMu.Lock()
+	defer emitMu.Unlock()
+	os.Stdout.Write(append(b, '\n'))
 }

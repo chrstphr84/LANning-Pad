@@ -12,6 +12,7 @@ final class AppModel {
     @ObservationIgnored private var pad: PadWindowController?
     @ObservationIgnored private var qrWindow: NSWindow?
     @ObservationIgnored private var settingsWindow: NSWindow?
+    @ObservationIgnored private var aboutPanel: AboutPanel?
 
     init() {
         server = ServerController(settings: settings)
@@ -20,6 +21,7 @@ final class AppModel {
     }
 
     func launch() {
+        applyWindowSettings()
         ShortcutMonitor.shared.register(settings.shortcut)
         if settings.startSharingAtLaunch { server.start() }
         if settings.showPadAtLaunch { showPad() }
@@ -53,13 +55,18 @@ final class AppModel {
 
     var statusLine: String {
         switch server.state {
-        case .stopped: return "Not sharing"
+        case .stopped: return server.stopNote.map { "Not sharing — \($0.lowercasedFirst)" } ?? "Not sharing"
         case .starting: return "Starting…"
         case .failed: return "Not sharing — couldn't start"
         case .running(let port, true, _): return "Sharing on this Mac only · port \(port)"
         case .running(let port, false, _):
             return selectedAddress.map { "Sharing at \($0.ip):\(port)" } ?? "Sharing on port \(port)"
         }
+    }
+
+    /// Other devices that have used the pad this session, when the setting is on.
+    var remoteDevices: [ConnectedDevice] {
+        settings.showDevices ? server.devices.filter { !$0.isSelf } : []
     }
 
     var preferredInterfaceBinding: Binding<String?> {
@@ -158,12 +165,34 @@ final class AppModel {
 
     func quit() { NSApp.terminate(nil) }
 
+    func showAbout() {
+        if aboutPanel == nil { aboutPanel = AboutPanel() }
+        aboutPanel!.show()
+    }
+
+    /// Pad window level and Dock icon, applied at launch and whenever the settings change.
+    func applyWindowSettings() {
+        pad?.setFloating(settings.floatingPad)
+        let policy: NSApplication.ActivationPolicy = settings.showDockIcon ? .regular : .accessory
+        if NSApp.activationPolicy() != policy {
+            NSApp.setActivationPolicy(policy)
+            // Switching policy can drop the app's windows behind others; keep the front one up.
+            NSApp.activate()
+        }
+    }
+
+    func copy(_ text: String) {
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }
+
     // MARK: Private
 
     private var padController: PadWindowController {
         if let pad { return pad }
         let bar = NSHostingView(rootView: PadToolbar(model: self))
         let p = PadWindowController(toolbar: bar, passwordProvider: { [weak self] in self?.settings.effectivePassword ?? "" })
+        p.setFloating(settings.floatingPad)
         pad = p
         return p
     }
@@ -171,6 +200,7 @@ final class AppModel {
     private var padMessage: String? {
         if case .failed(let msg) = server.state { return msg }
         if server.state == .starting { return "Starting…" }
+        if let note = server.stopNote { return "Not sharing. \(note) Use the buttons above to start again." }
         return nil
     }
 
@@ -223,4 +253,8 @@ enum LoginItem {
     static func set(_ on: Bool) throws {
         if on { try SMAppService.mainApp.register() } else { try SMAppService.mainApp.unregister() }
     }
+}
+
+extension String {
+    var lowercasedFirst: String { prefix(1).lowercased() + dropFirst() }
 }

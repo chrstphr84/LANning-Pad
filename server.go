@@ -123,22 +123,30 @@ func (p *pad) handlePost(w http.ResponseWriter, r *http.Request) {
 }
 
 func serveAsset(name, ctype string) http.HandlerFunc {
+	return serveAssetCached(name, ctype, "no-store")
+}
+
+func serveAssetCached(name, ctype, cache string) http.HandlerFunc {
 	b, err := webFS.ReadFile(name)
 	if err != nil {
 		panic(err)
 	}
 	return func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", ctype)
-		w.Header().Set("Cache-Control", "no-store")
+		w.Header().Set("Cache-Control", cache)
 		w.Write(b)
 	}
 }
 
-func newHandler(p *pad, fs *fileStore, br *browser, password string) http.Handler {
+func newHandler(p *pad, fs *fileStore, br *browser, password string, tr *tracker) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", serveAsset("web/index.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /pad.js", serveAsset("web/pad.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /files.js", serveAsset("web/files.js", "text/javascript; charset=utf-8"))
+	icon := serveAssetCached("web/favicon.png", "image/png", "max-age=86400")
+	mux.HandleFunc("GET /favicon.png", icon)
+	mux.HandleFunc("GET /favicon.ico", icon) // browsers ask for this even without a <link>
+	mux.HandleFunc("GET /apple-touch-icon.png", serveAssetCached("web/apple-touch-icon.png", "image/png", "max-age=86400"))
 	mux.HandleFunc("GET /text", p.handleGet)
 	mux.HandleFunc("POST /text", p.handlePost)
 	mux.HandleFunc("GET /files", fs.handleList)
@@ -157,10 +165,14 @@ func newHandler(p *pad, fs *fileStore, br *browser, password string) http.Handle
 	if br != nil {
 		mux.HandleFunc("GET /browse/{path...}", br.handle)
 	}
-	if password == "" {
-		return mux
+	var h http.Handler = mux
+	if tr != nil {
+		h = tr.wrap(mux) // inside the password check: only devices that got in are listed
 	}
-	return requirePassword(password, mux)
+	if password == "" {
+		return h
+	}
+	return requirePassword(password, h)
 }
 
 // requirePassword wraps h in HTTP Basic Auth. The username is ignored.

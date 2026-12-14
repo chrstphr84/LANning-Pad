@@ -25,7 +25,7 @@ func newFileServer(t *testing.T, dir string, maxFile, maxTotal int64, password s
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(newHandler(p, fs, nil, password))
+	srv := httptest.NewServer(newHandler(p, fs, nil, password, nil))
 	t.Cleanup(srv.Close)
 	return srv, fs
 }
@@ -232,4 +232,3 @@ func TestFilesRequirePassword(t *testing.T) {
 		t.Errorf("with password: %d", res.StatusCode)
 	}
 }
-

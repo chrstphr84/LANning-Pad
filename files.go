@@ -91,7 +91,7 @@ func newFileStore(dir string, maxFile, maxTotal int64, keep time.Duration) (*fil
 	return s, nil
 }
 
-func (s *fileStore) indexPath() string        { return filepath.Join(s.dir, "index.json") }
+func (s *fileStore) indexPath() string         { return filepath.Join(s.dir, "index.json") }
 func (s *fileStore) blobPath(id string) string { return filepath.Join(s.dir, id) }
 
 // touchLocked recomputes the list revision and saves the index.

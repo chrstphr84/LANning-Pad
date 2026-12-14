@@ -16,6 +16,13 @@ final class AppSettings {
     var browseEnabled: Bool { didSet { d.set(browseEnabled, forKey: "browseEnabled") } }
     var browseFolder: String { didSet { d.set(browseFolder, forKey: "browseFolder") } }
     var browseHidden: Bool { didSet { d.set(browseHidden, forKey: "browseHidden") } }
+    /// Minutes with nothing edited, shared or downloaded before sharing stops (0 = never).
+    var idleTimeoutMinutes: Int { didSet { d.set(idleTimeoutMinutes, forKey: "idleTimeoutMinutes") } }
+    /// Minutes after starting before sharing stops (0 = never).
+    var maxDurationMinutes: Int { didSet { d.set(maxDurationMinutes, forKey: "maxDurationMinutes") } }
+    var showDevices: Bool { didSet { d.set(showDevices, forKey: "showDevices") } }
+    var floatingPad: Bool { didSet { d.set(floatingPad, forKey: "floatingPad") } }
+    var showDockIcon: Bool { didSet { d.set(showDockIcon, forKey: "showDockIcon") } }
     /// BSD name (en0, en7, utun3…) of the interface whose address goes in links and QR codes.
     var preferredInterface: String? { didSet { d.set(preferredInterface, forKey: "preferredInterface") } }
     /// The Show Pad shortcut. Saved as "shortcut"; "hotKey" is the pre-0.8.0 format, read once.
@@ -33,6 +40,11 @@ final class AppSettings {
             "showPadAtLaunch": true,
             "browseEnabled": false,
             "browseHidden": false,
+            "idleTimeoutMinutes": 0,
+            "maxDurationMinutes": 0,
+            "showDevices": true,
+            "floatingPad": false,
+            "showDockIcon": false,
         ])
         port = d.integer(forKey: "port")
         localOnly = d.bool(forKey: "localOnly")
@@ -44,6 +56,11 @@ final class AppSettings {
         browseFolder = d.string(forKey: "browseFolder") ?? ""
         browseHidden = d.bool(forKey: "browseHidden")
         preferredInterface = d.string(forKey: "preferredInterface")
+        idleTimeoutMinutes = d.integer(forKey: "idleTimeoutMinutes")
+        maxDurationMinutes = d.integer(forKey: "maxDurationMinutes")
+        showDevices = d.bool(forKey: "showDevices")
+        floatingPad = d.bool(forKey: "floatingPad")
+        showDockIcon = d.bool(forKey: "showDockIcon")
         if let data = d.data(forKey: "shortcut") {
             shortcut = try? JSONDecoder().decode(Shortcut.self, from: data) // empty data = cleared
         } else if d.object(forKey: "hotKey") != nil {

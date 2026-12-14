@@ -1,6 +1,7 @@
 import AppKit
 import Carbon.HIToolbox
 import Observation
+import os
 import ShortcutCore
 import SwiftUI
 
@@ -89,7 +90,10 @@ final class ShortcutMonitor {
             nonisolated(unsafe) let work = work
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { work() }
         }
-        d.onFire = { [weak self] in self?.action?() }
+        d.onFire = { [weak self] in
+            if Self.debug { Self.log.notice("fired") }
+            self?.action?()
+        }
         return d
     }()
 
@@ -139,6 +143,9 @@ final class ShortcutMonitor {
         }
         detector.shortcut = s
         canListen = startTap()
+        if Self.debug {
+            Self.log.notice("listening=\(self.canListen, privacy: .public) shortcut=\(s.summary, privacy: .public)")
+        }
         if canListen { return }
         // Pick up a grant made in System Settings, where macOS allows it without a relaunch.
         retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
@@ -222,8 +229,20 @@ final class ShortcutMonitor {
         tapSource = nil
     }
 
+    /// Opt-in trace for diagnosing shortcuts on a particular keyboard:
+    /// `defaults write io.github.chrstphr84.lanningpad debugShortcuts -bool true`, reopen the app,
+    /// then `log show --last 5m --predicate 'subsystem == "io.github.chrstphr84.lanningpad"'`.
+    private static let debug = UserDefaults.standard.bool(forKey: "debugShortcuts")
+    private static let log = Logger(subsystem: "io.github.chrstphr84.lanningpad", category: "shortcut")
+
     private func received(_ type: CGEventType, _ e: CGEvent) {
-        let time = Double(e.timestamp) / 1e9
+        // The app's own clock at arrival: CGEvent timestamps aren't reliably nanoseconds.
+        let time = ProcessInfo.processInfo.systemUptime
+        if Self.debug {
+            let code = e.getIntegerValueField(.keyboardEventKeycode)
+            let rep = e.getIntegerValueField(.keyboardEventAutorepeat)
+            Self.log.notice("tap type=\(type.rawValue, privacy: .public) code=\(code, privacy: .public) flags=\(String(e.flags.rawValue, radix: 16), privacy: .public) repeat=\(rep, privacy: .public) t=\(time, privacy: .public)")
+        }
         switch type {
         case .keyDown:
             detector.handle(.keyDown(code: UInt16(e.getIntegerValueField(.keyboardEventKeycode)), flags: e.flags.rawValue,
@@ -255,6 +274,7 @@ struct ShortcutRecorder: View {
     @State private var recording = false
     @State private var keyMonitor: Any?
     @State private var clickMonitor: Any?
+    @State private var resignObserver: NSObjectProtocol?
     @State private var held: [ModifierKind: Side] = [:]
     @State private var peak: [ModifierKind: Side] = [:]
     @State private var fieldFrame: CGRect = .zero
@@ -429,6 +449,10 @@ struct ShortcutRecorder: View {
             handle(e)
             return nil
         }
+        resignObserver = NotificationCenter.default.addObserver(
+            forName: NSApplication.didResignActiveNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { cancel() }
+        }
         // A click anywhere but the field reverts, like the system's shortcut fields.
         clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { e in
             if let window = e.window, let content = window.contentView {
@@ -480,8 +504,10 @@ struct ShortcutRecorder: View {
     private func stop() {
         if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
         if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        if let resignObserver { NotificationCenter.default.removeObserver(resignObserver) }
         keyMonitor = nil
         clickMonitor = nil
+        resignObserver = nil
         recording = false
         held = [:]
         peak = [:]

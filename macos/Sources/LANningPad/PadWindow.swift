@@ -34,6 +34,14 @@ final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, W
 
     var isVisible: Bool { window.isVisible }
 
+    /// Keep the pad above other apps' windows, and on every Space, for quick access.
+    func setFloating(_ on: Bool) {
+        window.level = on ? .floating : .normal
+        window.collectionBehavior = on ? [.canJoinAllSpaces, .fullScreenAuxiliary] : []
+        // A floating window shouldn't vanish when another app becomes active.
+        window.hidesOnDeactivate = false
+    }
+
     private static func stack(toolbar: NSView, below web: NSView) -> NSView {
         let root = NSView()
         for v in [toolbar, web] {

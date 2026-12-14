@@ -21,6 +21,12 @@ final class ServerController {
     private(set) var portConflict: Int?
     /// The folder the running server shares on its Browse page, if any.
     private(set) var browsing: String?
+    /// Devices that have used the pad since sharing started (from the server's events).
+    private(set) var devices: [ConnectedDevice] = []
+    /// Why sharing stopped on its own, e.g. after the inactivity limit; cleared on start.
+    private(set) var stopNote: String?
+    @ObservationIgnored var onDeviceConnected: (() -> Void)?
+    @ObservationIgnored private var expectedExit = false
 
     private let settings: AppSettings
     private var process: Process?
@@ -55,6 +61,8 @@ final class ServerController {
             "-bind", settings.localOnly ? "127.0.0.1" : "0.0.0.0",
             "-file", settings.expandedFilePath,
         ]
+        if settings.idleTimeoutMinutes > 0 { p.arguments! += ["-idle-timeout", "\(settings.idleTimeoutMinutes)m"] }
+        if settings.maxDurationMinutes > 0 { p.arguments! += ["-max-duration", "\(settings.maxDurationMinutes)m"] }
         if let folder = settings.activeBrowseFolder {
             p.arguments! += ["-browse", folder]
             if settings.browseHidden { p.arguments!.append("-browse-hidden") }
@@ -84,6 +92,9 @@ final class ServerController {
         stopping = false
         portConflict = nil
         browsing = nil
+        devices = []
+        stopNote = nil
+        expectedExit = false
         buffer = Data()
         stderrTail = ""
         state = .starting
@@ -150,6 +161,17 @@ final class ServerController {
                 let bind = obj["bind"] as? String ?? ""
                 browsing = (obj["browse"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 state = .running(port: port, localOnly: bind.hasPrefix("127."), password: obj["password"] as? Bool ?? false)
+            } else if event == "clients", let list = obj["clients"] as? [[String: Any]] {
+                let old = Set(devices.filter { !$0.isSelf }.map(\.ip))
+                devices = list.compactMap(ConnectedDevice.init)
+                if devices.contains(where: { !$0.isSelf && !old.contains($0.ip) }) { onDeviceConnected?() }
+            } else if event == "stopped" {
+                expectedExit = true
+                switch obj["reason"] as? String {
+                case "idle": stopNote = "Stopped after \(Self.minutes(settings.idleTimeoutMinutes)) with no activity."
+                case "time_limit": stopNote = "Stopped after \(Self.minutes(settings.maxDurationMinutes)), the time limit."
+                default: stopNote = "Sharing stopped."
+                }
             } else if event == "error" {
                 readyTimeout?.cancel()
                 if obj["code"] as? String == "port_in_use" {
@@ -165,13 +187,19 @@ final class ServerController {
         }
     }
 
+    static func minutes(_ m: Int) -> String {
+        if m % 60 == 0 { return m == 60 ? "1 hour" : "\(m / 60) hours" }
+        return m == 1 ? "1 minute" : "\(m) minutes"
+    }
+
     private func exited(_ proc: Process, code: Int32, signaled: Bool) {
         guard proc === process else { return }
         process = nil
         stdinPipe = nil
         browsing = nil
+        devices = []
         readyTimeout?.cancel()
-        if stopping {
+        if stopping || expectedExit {
             if case .failed = state {} else { state = .stopped }
         } else if case .failed = state {
             // Already explained (e.g. port in use).

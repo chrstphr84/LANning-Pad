@@ -1,7 +1,9 @@
 package main
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -26,7 +28,7 @@ func newTestServer(t *testing.T, initial, password string) (*httptest.Server, st
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(newHandler(p, fs, nil, password))
+	srv := httptest.NewServer(newHandler(p, fs, nil, password, nil))
 	t.Cleanup(srv.Close)
 	return srv, store
 }
@@ -129,5 +131,29 @@ func TestLimitsRoutingAndAuth(t *testing.T) {
 	res, err := http.DefaultClient.Do(req)
 	if err != nil || res.StatusCode != 200 {
 		t.Errorf("right password = %v %v", res.StatusCode, err)
+	}
+}
+
+func TestFavicon(t *testing.T) {
+	srv, _ := newTestServer(t, "", "")
+	for _, path := range []string{"/favicon.png", "/favicon.ico", "/apple-touch-icon.png"} {
+		resp, err := http.Get(srv.URL + path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(resp.Body)
+		resp.Body.Close()
+		if resp.StatusCode != 200 || resp.Header.Get("Content-Type") != "image/png" || !bytes.HasPrefix(b, []byte("\x89PNG")) {
+			t.Errorf("%s: %d %q", path, resp.StatusCode, resp.Header.Get("Content-Type"))
+		}
+	}
+	resp, err := http.Get(srv.URL + "/")
+	if err != nil {
+		t.Fatal(err)
+	}
+	b, _ := io.ReadAll(resp.Body)
+	resp.Body.Close()
+	if !strings.Contains(string(b), `rel="icon"`) {
+		t.Error("page doesn't link the icon")
 	}
 }

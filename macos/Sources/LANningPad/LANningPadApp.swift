@@ -47,6 +47,9 @@ struct MenuContent: View {
         if let folder = model.server.browsing {
             Text("Browse Folder: \((folder as NSString).lastPathComponent) (read-only)")
         }
+        if model.settings.showDevices && model.server.isRunning {
+            DevicesMenu(model: model)
+        }
         Divider()
         Button("Show Pad" + (model.settings.shortcut.map { "  \($0.summary)" } ?? "")) { model.showPad() }
         Button("Open in Browser") { model.openInBrowser() }
@@ -69,9 +72,36 @@ struct MenuContent: View {
             Button("Stop Other Server on Port \(port)…") { model.stopOtherServer() }
         }
         Divider()
+        Button("About LANning Pad") { model.showAbout() }
         Button("Settings…") { model.showSettings() }
             .keyboardShortcut(",")
         Button("Quit LANning Pad") { model.quit() }
             .keyboardShortcut("q")
+    }
+}
+
+/// "Devices: 2" with a submenu per device: name, hostname, MAC, when it was seen, Copy IP.
+struct DevicesMenu: View {
+    let model: AppModel
+
+    var body: some View {
+        let devices = model.remoteDevices
+        if devices.isEmpty {
+            Text("No other devices yet")
+        } else {
+            Menu("Devices (\(devices.filter(\.active).count) connected)") {
+                ForEach(devices) { d in
+                    Menu(d.title) {
+                        Text(d.seen)
+                        if let h = d.hostname { Text("Hostname: \(h)") }
+                        if let m = d.mac { Text("MAC: \(m)") }
+                        Divider()
+                        Button("Copy IP Address") { model.copy(d.ip) }
+                        if let h = d.hostname { Button("Copy Hostname") { model.copy(h) } }
+                        if let m = d.mac { Button("Copy MAC Address") { model.copy(m) } }
+                    }
+                }
+            }
+        }
     }
 }

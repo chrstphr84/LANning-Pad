@@ -4,6 +4,25 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-13
+
+### Added
+- Connected devices. `lanpad` prints a line when a device connects: its IP address, device type and browser, and its hostname (reverse DNS) and MAC address (ARP) when available. `-quiet` turns this off.
+- In the Mac app, the toolbar shows how many devices are connected, with details in a popover, and the menu lists them with Copy commands. There's a setting to turn this off. Devices that fail the password aren't listed. The list is never served over the network.
+- Stop sharing automatically: `-idle-timeout` (no edits, uploads, downloads or browsing for that long) and `-max-duration` (that long after starting). An open, unused pad doesn't count as activity. Both are in the app's Settings › Sharing, and the app says why sharing stopped.
+- Mac app: **Keep the pad window on top of other apps**, which also shows it on every Space.
+- Mac app: **Show LANning Pad in the Dock**.
+- Mac app: an **About** window (closes when you click elsewhere).
+- Mac app: a **Help** tab in Settings.
+- `lanpad --help` describes usage, with examples, ahead of the options.
+- `MANUAL.md`: a manual for the app and the command-line tool.
+- The pad and Browse pages have a favicon, plus an icon for phone home screens.
+- An opt-in shortcut trace for diagnosing keyboards (`debugShortcuts`, see the manual).
+
+### Fixed
+- Tap and hold shortcuts timed key presses with the event's own timestamp, which isn't reliably in nanoseconds. They now use the app's clock.
+- Recording a shortcut, then switching to another app, left recording on and the shortcut paused.
+
 ## [0.8.1] - 2026-12-13
 
 ### Changed
@@ -113,7 +132,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.1...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.9.0...HEAD
+[0.9.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.6.0...v0.7.0
