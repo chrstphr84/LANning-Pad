@@ -66,7 +66,7 @@ Drag files onto the pad, or use **Add files…** (the way to do it on a phone). 
 - **Devices**: the toolbar shows how many other devices are connected. Click it for each one's IP address, hostname and MAC address. The menu lists them too. Turn this off in Settings › General.
 - **Stop Sharing Automatically** (Settings › Sharing): after a period with no activity, or after a fixed time. An open pad nobody uses doesn't count as activity.
 - **Keep the pad window on top** and **Show in the Dock** are in Settings › General. **About LANning Pad** is in the menu and the pad window's ⋯ menu. **Settings › Help** summarizes the manual.
-- **Appearance** (Settings tab): System/Light/Dark, background and text colors with the macOS color picker, see-through transparency with optional blur, and high contrast.
+- **Appearance** (Settings tab): System/Light/Dark, background and text colors with the macOS color picker, see-through transparency with adjustable blur, and high contrast.
 - **Menu bar icon**: a small computer with network cables, unplugged when not sharing, plugged in while sharing, with arrows when the pad changes and a red ✕ when sharing couldn't start. It flashes when a device connects. Hold the pointer over it for the status.
 - **History**: earlier versions of the pad are kept in `~/.lanpad-history.txt` (last 1,000 lines by default), so overwritten text can be found again. Settings › Sharing changes or turns it off.
 - **⌘,** opens Settings from the pad window, or from the app menu when the Dock icon is on.

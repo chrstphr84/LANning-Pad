@@ -31,7 +31,8 @@ final class AppSettings {
     var backgroundColor: String { didSet { d.set(backgroundColor, forKey: "backgroundColor") } }
     /// 0 (solid) to 0.9: how much of what's behind shows through the pad.
     var transparency: Double { didSet { d.set(transparency, forKey: "transparency") } }
-    var blur: Bool { didSet { d.set(blur, forKey: "blur") } }
+    /// 0 (off) to 1: how strongly what's behind a see-through pad is blurred.
+    var blur: Double { didSet { d.set(blur, forKey: "blurAmount") } }
     var customText: Bool { didSet { d.set(customText, forKey: "customText") } }
     var textColor: String { didSet { d.set(textColor, forKey: "textColor") } }
     var highContrast: Bool { didSet { d.set(highContrast, forKey: "highContrast") } }
@@ -40,7 +41,7 @@ final class AppSettings {
     var padAppearance: PadAppearance {
         PadAppearance(mode: PadAppearance.Mode(rawValue: appearanceMode) ?? .system,
                       customBackground: customBackground, background: backgroundColor,
-                      transparency: min(max(transparency, 0), PadAppearance.maxTransparency), blur: blur,
+                      transparency: min(max(transparency, 0), PadAppearance.maxTransparency), blur: min(max(blur, 0), 1),
                       customText: customText, text: textColor, highContrast: highContrast)
     }
 
@@ -70,6 +71,11 @@ final class AppSettings {
             d.set(1 - d.double(forKey: "backgroundOpacity"), forKey: "transparency")
             d.removeObject(forKey: "backgroundOpacity")
         }
+        // Blur was on/off before 0.13.0; "on" becomes a medium amount.
+        if d.object(forKey: "blurAmount") == nil, let on = d.object(forKey: "blur") as? Bool {
+            d.set(on ? 0.5 : 0, forKey: "blurAmount")
+            d.removeObject(forKey: "blur")
+        }
         d.register(defaults: [
             "port": 8001,
             "localOnly": false,
@@ -89,7 +95,7 @@ final class AppSettings {
             "customBackground": false,
             "backgroundColor": PadAppearance().background,
             "transparency": 0.0,
-            "blur": false,
+            "blurAmount": 0.0,
             "customText": false,
             "textColor": PadAppearance().text,
             "highContrast": false,
@@ -115,7 +121,7 @@ final class AppSettings {
         customBackground = d.bool(forKey: "customBackground")
         backgroundColor = d.string(forKey: "backgroundColor") ?? PadAppearance().background
         transparency = d.double(forKey: "transparency")
-        blur = d.bool(forKey: "blur")
+        blur = d.double(forKey: "blurAmount")
         customText = d.bool(forKey: "customText")
         textColor = d.string(forKey: "textColor") ?? PadAppearance().text
         highContrast = d.bool(forKey: "highContrast")

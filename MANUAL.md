@@ -128,7 +128,7 @@ With **Settings › General › Show connected devices** on, the toolbar shows h
 - **Appearance**: System, Light or Dark, independent of the Mac's setting.
 - **High contrast**: full-strength text and lines, bolder text, and thicker button borders.
 - **Background color** and **Text color**: chosen with the macOS color picker. With only a background color, the text switches between dark and light to stay readable.
-- **Transparency**: above 0% (up to 90%), the desktop and other windows show through the pad's background, while its text and buttons stay solid. **Blur** frosts what's behind, for easier reading.
+- **Transparency**: above 0% (up to 90%), the desktop and other windows show through the pad's background, while its text and buttons stay solid. **Blur** (Off to 100%) frosts what's behind, for easier reading; higher is softer.
 - **Menu bar icon**: shows each state of the icon. **Blink when a device connects** flashes it when a new device opens the pad.
 - **Restore Defaults** puts the pad window back to normal.
 

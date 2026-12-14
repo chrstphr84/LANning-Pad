@@ -4,6 +4,11 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.13.0] - 2026-12-14
+
+### Changed
+- Appearance: **Blur** is a slider (Off to 100%) instead of on/off, so what's behind a see-through pad can be softened a little or frosted heavily. A pad that had blur on starts at 50%.
+
 ## [0.12.1] - 2026-12-14
 
 ### Added
@@ -172,7 +177,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.1...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.13.0...HEAD
+[0.13.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.10.0...v0.11.0

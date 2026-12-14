@@ -56,13 +56,26 @@ final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, W
         window.backgroundColor = clear ? .clear : .windowBackgroundColor
         // Without this the web view paints an opaque white or black layer under the page.
         web.setValue(!clear, forKey: "drawsBackground")
-        blurView.isHidden = !(clear && a.blur)
+        applyBlur(a)
 
         let script = Self.styleScript(a.css)
         let ucc = web.configuration.userContentController
         ucc.removeAllUserScripts()
         ucc.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
         web.evaluateJavaScript(script)
+    }
+
+    /// A real blur radius from the window server, the way Terminal-style apps do it;
+    /// NSVisualEffectView has only one strength. Without that call, fade that view instead.
+    private func applyBlur(_ a: PadAppearance) {
+        let amount = a.isBlurred ? a.blur : 0
+        if let set = WindowBlur.setRadius {
+            blurView.isHidden = true
+            _ = set(WindowBlur.connection!(), Int32(window.windowNumber), Int32((amount * PadAppearance.maxBlurRadius).rounded()))
+        } else {
+            blurView.isHidden = amount == 0
+            blurView.alphaValue = amount
+        }
     }
 
     private static func styleScript(_ css: String) -> String {
@@ -220,4 +233,14 @@ final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, W
         loadedPort = nil
         showMessage("Couldn't load the pad: \(error.localizedDescription)")
     }
+}
+
+/// Private CoreGraphics calls, looked up at run time so a macOS without them still runs.
+private enum WindowBlur {
+    typealias Connection = @convention(c) () -> Int32
+    typealias SetRadius = @convention(c) (Int32, Int32, Int32) -> Int32
+    private static let handle = dlopen(nil, RTLD_NOW)
+    static let connection: Connection? = dlsym(handle, "CGSMainConnectionID").map { unsafeBitCast($0, to: Connection.self) }
+    static let setRadius: SetRadius? = connection == nil ? nil
+        : dlsym(handle, "CGSSetWindowBackgroundBlurRadius").map { unsafeBitCast($0, to: SetRadius.self) }
 }

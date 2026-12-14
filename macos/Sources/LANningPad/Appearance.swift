@@ -10,14 +10,17 @@ struct PadAppearance: Equatable {
     var background = "#1E3A5F"
     /// 0 (solid) to maxTransparency. Above 0 the desktop and other windows show through the pad.
     var transparency = 0.0
-    /// Frosted glass behind a see-through pad, instead of a clear view of what's behind.
-    var blur = false
+    /// 0 (a clear view of what's behind a see-through pad) to 1 (heavily frosted).
+    var blur = 0.0
     static let maxTransparency = 0.9
+    /// Blur radius in points at blur 1.
+    static let maxBlurRadius = 40.0
     var customText = false
     var text = "#F2F2F7"
     var highContrast = false
 
     var isTranslucent: Bool { transparency > 0.001 }
+    var isBlurred: Bool { isTranslucent && blur > 0.001 }
 
     var nsAppearance: NSAppearance? {
         switch mode {
@@ -145,12 +148,19 @@ struct AppearanceView: View {
                             .frame(width: 40, alignment: .trailing)
                     }
                 }
-                Toggle("Blur what's behind the pad", isOn: $settings.blur)
-                    .disabled(settings.transparency <= 0.001)
+                LabeledContent("Blur") {
+                    HStack {
+                        Slider(value: $settings.blur, in: 0...1)
+                        Text(settings.blur <= 0.001 ? "Off" : "\(Int((settings.blur * 100).rounded()))%")
+                            .monospacedDigit()
+                            .frame(width: 40, alignment: .trailing)
+                    }
+                }
+                .disabled(settings.transparency <= 0.001)
             } header: {
                 Text("See-Through")
             } footer: {
-                Text("Above 0%, the desktop and other windows show through the pad's background; its text stays solid. Turn on blur to frost what's behind, for easier reading.")
+                Text("Above 0%, the desktop and other windows show through the pad's background; its text stays solid. Blur frosts what's behind, for easier reading.")
                     .foregroundStyle(.secondary)
             }
             Section("Menu Bar Icon") {
