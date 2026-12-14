@@ -123,6 +123,25 @@ Before relying on it:
 
 The release process is in the project notes: bump `VERSION`, update CHANGELOG/README/MANUAL/ROADMAP, `make test`, `./macos/build-app.sh`, commit, annotated tag `vX.Y.Z`, push main and the tag, then `make publish-release`. Ask the user before publishing.
 
+## Using signed builds on another Mac
+
+The signing identity never leaves the Mac that created it. The repo holds only source, so pushing commits carries no signature. Any other Mac that builds from the repo signs ad-hoc.
+
+What does carry over is the signed app. To run a signed build on a Mac without the identity, such as one where key access can't be approved:
+
+1. Build on the Mac with the identity and publish a release (`make publish-release`).
+2. On the other Mac, install that release, either with **Check for Updates…** or by downloading `LANning-Pad.zip`.
+3. Grant Input Monitoring once for the first signed release. Later releases signed with the same identity should keep it. macOS checks the designated requirement (`identifier "io.github.chrstphr84.lanningpad" and certificate root = H"<hash>"`), which compares hashes and doesn't need that Mac to trust the certificate. This is expected to work, but hasn't been tested across Macs yet.
+
+On that other Mac:
+- **Don't run `make app` or `make install-app`.** A local build is ad-hoc and replaces the signed copy, so permissions are lost again. Take that Mac's copy only from releases.
+- **Expect the first Gatekeeper prompt.** A downloaded zip still opens as "unidentified developer" the first time, the same as ad-hoc. In-app updates aren't marked as downloaded from the internet, so they don't hit this.
+- **Importing the identity there doesn't help** if that Mac can't approve key access: signing would fail with the same `errSecInternalComponent`.
+
+### The git email doesn't matter
+
+Code signing doesn't use the git email, the GitHub account or the repo. The identity is a local certificate whose only name is "LANning Pad Local Signing", with no email in it. `codesign` asks the keychain for that certificate's private key, and the keychain asks the logged-in macOS user to approve. The first failure was that approval step, not an account mismatch.
+
 ## Done means
 
 - `security find-identity -p codesigning` lists "LANning Pad Local Signing".
