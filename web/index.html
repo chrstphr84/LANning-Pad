@@ -30,7 +30,13 @@
   }
   #status { margin-left: auto; text-align: right; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
   #files { max-height: 35vh; overflow: auto; border-top: 1px solid var(--line) }
-  #files h2 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 6px 12px 2px; text-transform: uppercase; letter-spacing: .04em }
+  #files h2 { font-size: 11px; font-weight: 600; color: var(--muted); margin: 0; text-transform: uppercase; letter-spacing: .04em }
+  #fileshead { display: flex; gap: 8px; align-items: center; padding: 4px 8px 2px 12px; min-height: 28px;
+    position: sticky; top: 0; background: var(--bg); z-index: 1 }
+  #filetools { margin-left: auto; display: flex; gap: 6px; align-items: center }
+  #filetools label { display: flex; gap: 4px; align-items: center; color: var(--muted) }
+  #files li input[type=checkbox] { margin: 0 }
+  #files li.picked { background: color-mix(in srgb, var(--bg) 85%, #0a84ff) }
   #files ul { list-style: none; margin: 0; padding: 0 0 4px }
   #files li { display: flex; gap: 8px; align-items: center; padding: 3px 8px 3px 12px; min-height: 30px }
   #files li:hover { background: var(--btn) }
@@ -71,7 +77,7 @@
 <textarea id="t" aria-label="Shared text" spellcheck="false" autocapitalize="off" autocomplete="off"
   readonly placeholder="Connecting to host…"></textarea>
 <section id="files" aria-label="Shared files" hidden>
-  <h2>Shared files</h2>
+  <div id="fileshead"><h2>Shared files</h2><span id="filetools"></span></div>
   <ul id="uploads"></ul>
   <ul id="list"></ul>
 </section>
@@ -162,7 +168,56 @@ const files = createFiles({
   setTimeout: (f, ms) => setTimeout(f, ms),
   clearTimeout: id => clearTimeout(id),
 });
-const armed = new Map(); // id -> timer while "Remove?" waits for a second click
+const armed = new Map(); // id, 'all' or 'picked' -> timer while "Remove?" waits for a second click
+let selecting = false;
+const picked = new Set();
+let lastState = null;
+
+// First click arms the button; a second within 3 seconds does it.
+function confirmed(key) {
+  if (armed.has(key)) {
+    clearTimeout(armed.get(key));
+    armed.delete(key);
+    return true;
+  }
+  armed.set(key, setTimeout(() => { armed.delete(key); renderFiles(lastState); }, 3000));
+  renderFiles(lastState);
+  return false;
+}
+
+function renderTools(st) {
+  const n = st.files.length;
+  if (n === 0) selecting = false;
+  for (const id of picked) if (!st.files.some(f => f.id === id)) picked.delete(id);
+  const tools = [];
+  if (selecting) {
+    const all = el('input', { type: 'checkbox', checked: n > 0 && picked.size === n,
+      indeterminate: picked.size > 0 && picked.size < n });
+    all.onchange = () => { if (all.checked) st.files.forEach(f => picked.add(f.id)); else picked.clear(); renderFiles(st); };
+    const rm = el('button', { textContent: armed.has('picked') ? `Remove ${picked.size} for everyone?` : `Remove ${picked.size}`,
+      className: armed.has('picked') ? 'danger' : '', disabled: picked.size === 0, title: 'Removes them from every device' });
+    rm.onclick = async () => {
+      if (!confirmed('picked')) return;
+      const ids = [...picked];
+      picked.clear();
+      selecting = false;
+      if (!(await files.removeMany(ids))) say("Couldn't remove the files — try again", 4000);
+    };
+    const done = el('button', { textContent: 'Done', onclick: () => { selecting = false; picked.clear(); renderFiles(st); } });
+    // The button that arms stays last: it widens leftward, so a second click in place still hits it.
+    tools.push(el('label', {}, all, 'All'), done, rm);
+  } else if (n > 1) {
+    const sel = el('button', { textContent: 'Select', onclick: () => { selecting = true; renderFiles(st); } });
+    const all = el('button', { textContent: armed.has('all') ? `Remove all ${n} for everyone?` : 'Remove All',
+      className: armed.has('all') ? 'danger' : '', title: 'Removes every shared file from every device' });
+    all.onclick = async () => {
+      if (!confirmed('all')) return;
+      if (!(await files.removeMany(null))) say("Couldn't remove the files — try again", 4000);
+    };
+    tools.push(sel, all);
+  }
+  $('filetools').replaceChildren(...tools);
+}
 
 function el(tag, props = {}, ...kids) {
   const e = Object.assign(document.createElement(tag), props);
@@ -171,6 +226,8 @@ function el(tag, props = {}, ...kids) {
 }
 
 function renderFiles(st) {
+  lastState = st;
+  renderTools(st);
   $('files').hidden = st.files.length === 0 && st.uploads.length === 0;
   $('uploads').replaceChildren(...st.uploads.map(u => {
     const li = el('li', { className: u.state === 'failed' ? 'failed' : '' },
@@ -189,15 +246,21 @@ function renderFiles(st) {
     return li;
   }));
   $('list').replaceChildren(...st.files.slice().reverse().map(f => {
+    if (selecting) {
+      const box = el('input', { type: 'checkbox', checked: picked.has(f.id), ariaLabel: 'Select ' + f.name });
+      const li = el('li', { className: picked.has(f.id) ? 'picked' : '' }, box,
+        el('span', { className: 'name', textContent: f.name, title: f.name }),
+        el('span', { className: 'meta', textContent: formatSize(f.size) }));
+      const toggle = () => { if (picked.has(f.id)) picked.delete(f.id); else picked.add(f.id); renderFiles(st); };
+      box.onchange = toggle;
+      li.onclick = e => { if (e.target !== box) toggle(); };
+      li.style.cursor = 'pointer';
+      return li;
+    }
     const rm = el('button', { textContent: armed.has(f.id) ? 'Remove for everyone?' : 'Remove',
       className: armed.has(f.id) ? 'danger' : '', title: 'Removes it from every device' });
     rm.onclick = async () => {
-      if (!armed.has(f.id)) {
-        armed.set(f.id, setTimeout(() => { armed.delete(f.id); files.refresh(); }, 3000));
-        return renderFiles(st);
-      }
-      clearTimeout(armed.get(f.id));
-      armed.delete(f.id);
+      if (!confirmed(f.id)) return;
       if (!(await files.remove(f.id))) say("Couldn't remove the file — try again", 4000);
     };
     return el('li', {},

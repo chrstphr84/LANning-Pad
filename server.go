@@ -158,6 +158,7 @@ func newHandler(p *pad, fs *fileStore, br *browser, password string, tr *tracker
 	mux.HandleFunc("POST /files", fs.handleUpload)
 	mux.HandleFunc("GET /files/{id}", fs.handleDownload)
 	mux.HandleFunc("DELETE /files/{id}", fs.handleDelete)
+	mux.HandleFunc("DELETE /files", fs.handleDeleteMany)
 	mux.HandleFunc("GET /config", func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Cache-Control", "no-store")
 		c := map[string]any{"browse": nil}

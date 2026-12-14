@@ -4,6 +4,11 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.14.0] - 2026-12-14
+
+### Added
+- **Remove All** and **Select** in the Shared files list: clear every file, or tick several and remove them together, with one confirmation instead of two clicks per file. The server accepts `DELETE /files?all=1` or `DELETE /files?id=…&id=…`.
+
 ## [0.13.0] - 2026-12-14
 
 ### Changed
@@ -177,7 +182,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.13.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.14.0...HEAD
+[0.14.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.13.0...v0.14.0
 [0.13.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.1...v0.13.0
 [0.12.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.11.0...v0.12.0

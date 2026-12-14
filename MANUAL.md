@@ -43,7 +43,7 @@ So text that was later overwritten or cleared can be found again. An unchanged o
 
 ## Shared files
 
-Drag files onto the pad, or use **Add files…** (on a phone, that's the way). They appear under **Shared files** on every device, with **Download** and **Remove**. Removing a file removes it for everyone, so it asks for a second click.
+Drag files onto the pad, or use **Add files…** (on a phone, that's the way). They appear under **Shared files** on every device, with **Download** and **Remove**. Removing a file removes it for everyone, so it asks for a second click. With two or more files, **Remove All** clears the list, and **Select** adds checkboxes so you can tick several and remove them together. Each still asks for a second click.
 
 - Files are kept apart from the pad text and from your own folders, in `~/.lanpad-files`, under random names, so a file's name can't write anywhere else on the host.
 - Limits: 1 GB per file, 4 GB in total. Files are removed after 24 hours. All three are adjustable on the command line.

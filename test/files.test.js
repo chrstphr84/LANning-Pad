@@ -13,6 +13,14 @@ function setup({ maxFile = 100, total = 300 } = {}) {
   const fetch = async (url, opts = {}) => {
     if (host.down) throw new Error('offline');
     const u = new URL(url);
+    if (opts.method === 'DELETE' && u.pathname === '/files') {
+      const ids = u.searchParams.get('all') === '1' ? host.files.map(f => f.id) : u.searchParams.getAll('id');
+      if (!ids.length) return json(400);
+      host.deletes.push(...ids);
+      host.files = host.files.filter(f => !ids.includes(f.id));
+      host.v++;
+      return json(204);
+    }
     if (opts.method === 'DELETE') {
       const id = u.pathname.split('/').pop();
       host.deletes.push(id);
@@ -220,4 +228,21 @@ test('formatSize uses decimal units like Finder', () => {
   assert.equal(formatSize(1024 * 1024 * 1024), '1.1 GB');
   assert.equal(formatSize(4096 * 1024 * 1024), '4.3 GB');
   assert.equal(formatSize(250e6), '250 MB');
+});
+
+test('removeMany removes selected files or all of them in one request', async () => {
+  const s = setup();
+  s.host.files = [{ id: 'a', name: 'a', size: 1 }, { id: 'b', name: 'b', size: 1 }, { id: 'c', name: 'c', size: 1 }];
+  s.files.start();
+  await flush();
+  assert.equal(await s.files.removeMany(['a', 'c']), true);
+  assert.deepEqual(s.host.deletes, ['a', 'c']);
+  await flush();
+  assert.deepEqual(s.last().files.map(f => f.id), ['b']);
+  assert.equal(await s.files.removeMany(null), true);
+  await flush();
+  assert.deepEqual(s.last().files, []);
+  s.host.down = true;
+  assert.equal(await s.files.removeMany(null), false);
+  s.files.stop();
 });

@@ -152,10 +152,27 @@ function createFiles(o) {
     }
   }
 
+  // Removes the given files, or every file when ids is null, in one request.
+  async function removeMany(ids) {
+    const q = ids === null ? 'all=1' : ids.map(id => 'id=' + encodeURIComponent(id)).join('&');
+    if (!q) return true;
+    try {
+      const r = await o.fetch(api + '?' + q, { method: 'DELETE' });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      files = ids === null ? [] : files.filter(f => !ids.includes(f.id));
+      change();
+      return true;
+    } catch (e) {
+      return false;
+    } finally {
+      refresh();
+    }
+  }
+
   return {
     start: () => { stopped = false; poll(); },
     stop: () => { stopped = true; clearT(pollTimer); },
-    add, retry, dismiss, remove, refresh,
+    add, retry, dismiss, remove, removeMany, refresh,
     downloadURL: id => api + '/' + encodeURIComponent(id),
   };
 }

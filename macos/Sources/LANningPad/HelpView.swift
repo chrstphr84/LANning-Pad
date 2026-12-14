@@ -8,7 +8,7 @@ struct HelpView: View {
         Form {
             Section("Getting Started") {
                 topic("Share", "Start Sharing, then open the address shown in the pad window (or scan Show QR Code) on your other device. Everyone sees and edits the same text. It's saved on this Mac.")
-                topic("Files", "Drop files on the pad, or use Add files…, on any device. They appear under Shared files for every device to download, and are removed after 24 hours.")
+                topic("Files", "Drop files on the pad, or use Add files…, on any device. They appear under Shared files for every device to download, and are removed after 24 hours. Remove All, or Select and tick several, removes them in one go.")
                 topic("Browse Folder", "Settings › Sharing can list one folder read-only, with downloads, at /browse/.")
             }
             Section("Keeping It Private") {

@@ -218,7 +218,7 @@ func TestFilesSurviveRestartAndExpire(t *testing.T) {
 func TestFilesRequirePassword(t *testing.T) {
 	srv, _ := newFileServer(t, filepath.Join(t.TempDir(), "files"), 100, 100, "s3cret")
 	for _, r := range []struct{ method, path string }{
-		{"GET", "/files"}, {"POST", "/files?name=a"}, {"GET", "/files/" + strings.Repeat("a", 32)}, {"DELETE", "/files/" + strings.Repeat("a", 32)},
+		{"GET", "/files"}, {"POST", "/files?name=a"}, {"GET", "/files/" + strings.Repeat("a", 32)}, {"DELETE", "/files/" + strings.Repeat("a", 32)}, {"DELETE", "/files?all=1"},
 	} {
 		req, _ := http.NewRequest(r.method, srv.URL+r.path, strings.NewReader("x"))
 		res, _ := http.DefaultClient.Do(req)
@@ -230,5 +230,47 @@ func TestFilesRequirePassword(t *testing.T) {
 	req.SetBasicAuth("", "s3cret")
 	if res, _ := http.DefaultClient.Do(req); res.StatusCode != http.StatusCreated {
 		t.Errorf("with password: %d", res.StatusCode)
+	}
+}
+
+func TestDeleteManyFiles(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "files")
+	srv, _ := newFileServer(t, dir, 1<<20, 4<<20, "")
+	var ids []string
+	for _, n := range []string{"a", "b", "c", "d"} {
+		_, f, _ := upload(t, srv.URL, n+".txt", n+n)
+		ids = append(ids, f.ID)
+	}
+	del := func(query string) int {
+		req, _ := http.NewRequest(http.MethodDelete, srv.URL+"/files"+query, nil)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+
+	if code := del(""); code != http.StatusBadRequest {
+		t.Fatalf("no ids: want 400, got %d", code)
+	}
+	if l := listFiles(t, srv.URL); len(l.Files) != 4 {
+		t.Fatalf("a bare DELETE must remove nothing: %+v", l)
+	}
+	if code := del("?id=" + ids[0] + "&id=" + ids[2] + "&id=" + strings.Repeat("f", 32)); code != http.StatusNoContent {
+		t.Fatalf("selected: %d", code)
+	}
+	l := listFiles(t, srv.URL)
+	if len(l.Files) != 2 || l.Files[0].ID != ids[1] || l.Files[1].ID != ids[3] || l.Available != 4<<20-4 {
+		t.Fatalf("after removing selected: %+v", l)
+	}
+	if code := del("?all=1"); code != http.StatusNoContent {
+		t.Fatalf("all: %d", code)
+	}
+	if l := listFiles(t, srv.URL); len(l.Files) != 0 || l.Available != 4<<20 {
+		t.Fatalf("after removing all: %+v", l)
+	}
+	if got := dirNames(t, dir); len(got) != 1 || got[0] != "index.json" {
+		t.Fatalf("staging dir after removing all: %v", got)
 	}
 }

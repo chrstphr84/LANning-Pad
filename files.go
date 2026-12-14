@@ -347,6 +347,32 @@ func (s *fileStore) handleDownload(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", sf.Added, f)
 }
 
+// handleDeleteMany removes the files named by repeated id parameters, or every file with
+// all=1. Unknown ids are ignored, like single removal. DELETE, so browsers won't send it
+// cross-site without a CORS preflight, which this server never approves.
+func (s *fileStore) handleDeleteMany(w http.ResponseWriter, r *http.Request) {
+	q := r.URL.Query()
+	ids, all := q["id"], q.Get("all") == "1"
+	if !all && len(ids) == 0 {
+		http.Error(w, "name files with id=, or all=1", http.StatusBadRequest)
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	kept := s.files[:0]
+	for _, f := range s.files {
+		if all || slices.Contains(ids, f.ID) {
+			os.Remove(s.blobPath(f.ID))
+			s.used -= f.Size
+		} else {
+			kept = append(kept, f)
+		}
+	}
+	s.files = kept
+	s.touchLocked()
+	w.WriteHeader(http.StatusNoContent)
+}
+
 func (s *fileStore) handleDelete(w http.ResponseWriter, r *http.Request) {
 	id := r.PathValue("id")
 	s.mu.Lock()
