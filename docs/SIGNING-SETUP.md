@@ -92,10 +92,17 @@ Run these in a normal Terminal window on the Mac, not over SSH, so macOS can sho
 
 ## Troubleshooting
 
-**`errSecInternalComponent` again, with no dialog.** The shell can't show UI: an SSH session, `tmux` started before login, or a sandboxed agent shell. Run step 3 in Terminal.app on the Mac itself. If it still fails there, the user can open Keychain Access, find the private key "LANning Pad Local Signing" under login › Keys, open **Get Info › Access Control**, and add `/usr/bin/codesign`. Or they can run this command themselves; it asks for their password in the terminal:
+**The keychain prompt keeps coming back after the password is entered.** This happened on the first Mac. Each time the password was accepted, the same dialog opened again, and the build failed with `errSecInternalComponent`. There are two likely causes:
+- The key's *partition list* doesn't include Apple's tools. Since macOS 10.12, a key imported with `security import` can need this. Approving in the dialog doesn't fix it, so it asks forever.
+- The login keychain's password no longer matches the macOS login password, which is common after a password change on a managed Mac. Then the dialog rejects the password silently and asks again.
+
+Fix the first one. The user runs this in Terminal and types their **login keychain password** at its prompt. `-l` limits it to this one key, so no other signing key in the keychain is touched:
 ```bash
-security set-key-partition-list -S apple-tool:,apple: -s ~/Library/Keychains/login.keychain-db
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -t private -l "LANning Pad Local Signing" ~/Library/Keychains/login.keychain-db
 ```
+If it says the password is wrong when it's the correct login password, it's the second cause. The user fixes it in Keychain Access (**Change Password for Keychain "login"**) or by resetting the login keychain, which is their call. Then they retry the command above.
+
+**`errSecInternalComponent` with no dialog at all.** The shell can't show UI: an SSH session, `tmux` started before login, or an agent's shell. Run step 3 in Terminal.app on the Mac itself, or use the partition-list command above, which needs no dialog.
 
 **The keychain is locked.** `security show-keychain-info ~/Library/Keychains/login.keychain-db` errors. The user unlocks it by logging in, or in Keychain Access. Don't unlock it with a password on the command line.
 
