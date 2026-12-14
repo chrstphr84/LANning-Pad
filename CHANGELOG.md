@@ -4,6 +4,18 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.8.1] - 2026-12-13
+
+### Changed
+- The shortcut editor is a fixed-size field, like the shortcut fields in other Mac apps. It shows **Record Shortcut** when empty. While recording, it has an accent border, shows the modifiers as you hold them, and has ↺ (revert) and ⓧ (clear) inside it. Clicking elsewhere also reverts.
+- Nothing moves while you edit: the trigger menu, the left/right checkbox and the permission line always keep their places.
+- Left/right modifiers show as a small L or R under each symbol in Settings, and as L⌃ or R⌥ in the menu, so long combinations still fit.
+- The permission line always says where things stand: no permission needed, Input Monitoring allowed, or needed, with **Allow…** and then **Quit and Reopen**.
+
+### Fixed
+- Settings could say Input Monitoring was needed while it was already granted, and the other way round. Without the permission, macOS still lets the app listen to modifier keys but drops key presses, so the app now checks what it actually receives.
+- Esc, Delete, Home, End and Page Up/Down are shown as symbols instead of blank in recorded shortcuts.
+
 ## [0.8.0] - 2026-12-13
 
 ### Added
@@ -101,7 +113,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.1...HEAD
+[0.8.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.7.0...v0.8.0
 [0.7.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.6.0...v0.7.0
 [0.6.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.5.0...v0.6.0

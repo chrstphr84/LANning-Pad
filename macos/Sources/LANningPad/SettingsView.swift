@@ -128,13 +128,11 @@ struct SettingsView: View {
                 }
             }
             Section {
-                LabeledContent("Show Pad") {
-                    ShortcutRecorder(shortcut: $settings.shortcut)
-                }
+                ShortcutRecorder(title: "Show Pad", shortcut: $settings.shortcut)
             } header: {
                 Text("Shortcut")
             } footer: {
-                Text("Click the shortcut, then press keys: a combination such as ⌃⌥⌘L, or modifier keys alone. Choose how to trigger it from the menu: press, double-tap, triple-tap or long press. Esc cancels, Delete clears.")
+                Text("Click the field, then press keys: a combination such as ⌃⌥⌘L, or modifier keys alone. The menu beside it sets how the shortcut triggers. Shortcuts other than a plain press need Input Monitoring. Esc or ↺ reverts; Delete or ⓧ clears.")
                     .foregroundStyle(.secondary)
             }
         }

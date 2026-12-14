@@ -63,16 +63,18 @@ public struct Shortcut: Codable, Equatable, Sendable {
     /// Carbon hot keys can only do a plain press of a key with either-side modifiers.
     public var needsEventTap: Bool { trigger != .press || isModifierOnly || sideSpecific }
 
-    /// "⌃⌥⌘L", or with sides: "Right ⌥", "Left ⌃ Left ⌘ L".
+    /// The modifiers in display order, each with its side when sides matter.
+    public var modifierGlyphs: [(symbol: String, side: Side?)] {
+        ModifierKind.allCases.compactMap { kind in
+            modifiers[kind].map { (kind.symbol, sideSpecific ? $0 : nil) }
+        }
+    }
+
+    /// Plain-text form for menus: "⌃⌥⌘L", or with sides "R⌥" and "L⌃ L⌘ J".
     public var keys: String {
-        let mods = ModifierKind.allCases.compactMap { kind -> String? in
-            guard let side = modifiers[kind] else { return nil }
-            return sideSpecific ? "\(side == .left ? "Left" : "Right") \(kind.symbol)" : kind.symbol
-        }
-        if sideSpecific {
-            return (mods + [keyLabel].compactMap { $0 }).joined(separator: " ")
-        }
-        return mods.joined() + (keyLabel ?? "")
+        if !sideSpecific { return modifierGlyphs.map(\.symbol).joined() + (keyLabel ?? "") }
+        let mods = modifierGlyphs.map { ($0.side == .right ? "R" : "L") + $0.symbol }
+        return (mods + [keyLabel].compactMap { $0 }).joined(separator: " ")
     }
 
     /// Keys plus trigger, for menus: "⌃⌥⌘L", "Double-tap Right ⌥", "Hold ⌘K".

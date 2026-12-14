@@ -195,8 +195,8 @@ let rightOpt = Shortcut(keyCode: nil, keyLabel: nil, modifiers: [.option: .right
     @Test func labels() {
         #expect(showPad.keys == "⌃⌥⌘L")
         #expect(with(showPad, .doubleTap).summary == "Double-tap ⌃⌥⌘L")
-        #expect(with(rightOpt, .longPress, sides: true).summary == "Hold Right ⌥")
-        #expect(with(showPad, .press, sides: true).keys == "Left ⌃ Left ⌥ Left ⌘ L")
+        #expect(with(rightOpt, .longPress, sides: true).summary == "Hold R⌥")
+        #expect(with(showPad, .press, sides: true).keys == "L⌃ L⌥ L⌘ L")
         #expect(with(cmdOnly, .tripleTap).summary == "Triple-tap ⌘")
     }
 

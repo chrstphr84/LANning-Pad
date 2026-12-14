@@ -36,6 +36,14 @@ extension Shortcut {
         case kVK_Space: return "Space"
         case kVK_Return: return "↩"
         case kVK_Tab: return "⇥"
+        case kVK_Escape: return "⎋"
+        case kVK_Delete: return "⌫"
+        case kVK_ForwardDelete: return "⌦"
+        case kVK_Home: return "↖"
+        case kVK_End: return "↘"
+        case kVK_PageUp: return "⇞"
+        case kVK_PageDown: return "⇟"
+        case kVK_ANSI_KeypadEnter: return "⌤"
         case kVK_UpArrow: return "↑"
         case kVK_DownArrow: return "↓"
         case kVK_LeftArrow: return "←"
@@ -61,8 +69,12 @@ final class ShortcutMonitor {
     static let shared = ShortcutMonitor()
 
     @ObservationIgnored var action: (() -> Void)?
-    /// False when the current shortcut needs Input Monitoring and macOS hasn't granted it.
-    private(set) var hasPermission = true
+    /// Whether Input Monitoring is in effect. Without it macOS still creates the listener but
+    /// silently drops key presses from it (modifier changes still arrive), so this checks what
+    /// the listener was actually given. CGPreflightListenEventAccess can lag behind a grant.
+    private(set) var canListen = false
+    /// Set once the user has asked for the permission; macOS may need a relaunch to apply it.
+    private(set) var askedForPermission = false
 
     @ObservationIgnored private var shortcut: Shortcut?
     @ObservationIgnored private var suspended = false
@@ -81,6 +93,8 @@ final class ShortcutMonitor {
         return d
     }()
 
+    init() { canListen = probeTap() }
+
     func register(_ s: Shortcut?) {
         shortcut = s
         apply()
@@ -95,10 +109,21 @@ final class ShortcutMonitor {
     /// Asks macOS for Input Monitoring. The first call shows the system prompt and adds
     /// the app to the list in System Settings; later calls only open that pane.
     func requestPermission() {
+        askedForPermission = true
         if !CGRequestListenEventAccess() {
             NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_ListenEvent")!)
         }
         apply()
+    }
+
+    /// Quits and opens the app again, for when macOS only applies a new grant at launch.
+    func relaunch() {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/bin/sh")
+        p.arguments = ["-c", "while kill -0 $1 2>/dev/null; do sleep 0.2; done; /usr/bin/open \"$0\"",
+                       Bundle.main.bundlePath, String(ProcessInfo.processInfo.processIdentifier)]
+        try? p.run()
+        NSApp.terminate(nil)
     }
 
     private func apply() {
@@ -106,7 +131,6 @@ final class ShortcutMonitor {
         stopTap()
         retryTimer?.invalidate()
         retryTimer = nil
-        hasPermission = true
         guard let s = shortcut, !suspended else { return }
 
         if !s.needsEventTap, let code = s.keyCode {
@@ -114,15 +138,32 @@ final class ShortcutMonitor {
             return
         }
         detector.shortcut = s
-        if startTap() { return }
-        hasPermission = false
-        // Pick up a grant made in System Settings without needing a relaunch.
+        canListen = startTap()
+        if canListen { return }
+        // Pick up a grant made in System Settings, where macOS allows it without a relaunch.
         retryTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated {
-                guard let self, CGPreflightListenEventAccess() else { return }
+                guard let self, self.probeTap() else { return }
                 self.apply()
             }
         }
+    }
+
+    private func probeTap() -> Bool {
+        guard let port = makeTap() else { return false }
+        defer { CFMachPortInvalidate(port) }
+        return Self.ownTapGetsKeys()
+    }
+
+    /// True if this process's event tap receives key presses, not just modifier changes.
+    private static func ownTapGetsKeys() -> Bool {
+        var count: UInt32 = 0
+        guard CGGetEventTapList(0, nil, &count) == .success, count > 0 else { return false }
+        var taps = [CGEventTapInformation](repeating: CGEventTapInformation(), count: Int(count))
+        guard CGGetEventTapList(count, &taps, &count) == .success else { return false }
+        let pid = ProcessInfo.processInfo.processIdentifier
+        let keyDown = CGEventMask(1) << CGEventType.keyDown.rawValue
+        return taps.prefix(Int(count)).contains { $0.tappingProcess == pid && $0.eventsOfInterest & keyDown != 0 }
     }
 
     // MARK: Carbon
@@ -146,8 +187,7 @@ final class ShortcutMonitor {
 
     // MARK: Event tap
 
-    private func startTap() -> Bool {
-        guard CGPreflightListenEventAccess() else { return false }
+    private func makeTap() -> CFMachPort? {
         let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
             | (1 << CGEventType.flagsChanged.rawValue)
         guard let port = CGEvent.tapCreate(
@@ -157,7 +197,16 @@ final class ShortcutMonitor {
                 MainActor.assumeIsolated { ShortcutMonitor.shared.received(type, event) }
                 return Unmanaged.passUnretained(event)
             }, userInfo: nil)
-        else { return false }
+        else { return nil }
+        return port
+    }
+
+    private func startTap() -> Bool {
+        guard let port = makeTap() else { return false }
+        guard Self.ownTapGetsKeys() else {
+            CFMachPortInvalidate(port)
+            return false
+        }
         tap = port
         tapSource = CFMachPortCreateRunLoopSource(nil, port, 0)
         CFRunLoopAddSource(CFRunLoopGetMain(), tapSource, .commonModes)
@@ -193,56 +242,166 @@ final class ShortcutMonitor {
     }
 }
 
-/// Click, then press the keys: a combination such as ⌃⌥⌘L, or modifiers alone
-/// (press and release them). Esc cancels; Delete clears. The trigger menu and
-/// the left/right option sit beside it.
+/// The Show Pad shortcut editor: a fixed-size field that shows the keys, a trigger menu
+/// beside it, and below, the left/right option and the permission status. Every element
+/// keeps its place whatever the state, so nothing shifts while recording.
+///
+/// Click the field, then press a combination such as ⌃⌥⌘L, or modifiers alone (press and
+/// release them). Esc, ↺ or a click elsewhere reverts; Delete or ⓧ clears.
 struct ShortcutRecorder: View {
+    var title: String
     @Binding var shortcut: Shortcut?
     var monitor = ShortcutMonitor.shared
     @State private var recording = false
-    @State private var eventMonitor: Any?
+    @State private var keyMonitor: Any?
+    @State private var clickMonitor: Any?
+    @State private var held: [ModifierKind: Side] = [:]
     @State private var peak: [ModifierKind: Side] = [:]
+    @State private var fieldFrame: CGRect = .zero
     @State private var hint: String?
 
+    private static let fieldSize = CGSize(width: 220, height: 30)
+
     var body: some View {
-        VStack(alignment: .trailing, spacing: 6) {
-            HStack {
-                Button(recording ? (peak.isEmpty ? "Press keys…" : preview) : (shortcut?.keys ?? "None")) {
-                    recording ? stop() : begin()
-                }
-                .frame(minWidth: 140)
-                Picker("Trigger", selection: triggerBinding) {
-                    ForEach(Shortcut.Trigger.allCases, id: \.self) { Text($0.title).tag($0) }
-                }
-                .labelsHidden()
-                .fixedSize()
-                .disabled(shortcut == nil)
-                if shortcut != nil && !recording {
-                    Button("Clear") { shortcut = nil; monitor.register(nil) }
+        Grid(alignment: .leading, horizontalSpacing: 12, verticalSpacing: 8) {
+            GridRow {
+                Text(title)
+                HStack(spacing: 8) {
+                    field
+                    // Natural width inside a fixed frame: the menu's left edge never moves.
+                    Picker("Trigger", selection: triggerBinding) {
+                        ForEach(Shortcut.Trigger.allCases, id: \.self) { Text($0.title).tag($0) }
+                    }
+                    .labelsHidden()
+                    .fixedSize()
+                    .frame(width: 118, alignment: .leading)
+                    .disabled(shortcut == nil)
                 }
             }
-            if let s = shortcut, !s.modifiers.isEmpty {
+            GridRow {
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
                 Toggle("Left and right keys are different", isOn: sideBinding)
                     .toggleStyle(.checkbox)
-                    .help("On: only the side you pressed when recording counts, such as Right ⌥. Off: either side.")
+                    .disabled(shortcut?.modifiers.isEmpty ?? true)
+                    .help("On: only the side you pressed when recording counts, such as right ⌥. Off: either side.")
             }
-            if let hint {
-                Text(hint).font(.callout).foregroundStyle(.secondary)
-            }
-            if let s = shortcut, s.needsEventTap, !monitor.hasPermission {
-                HStack {
-                    Text("This shortcut needs Input Monitoring permission.")
-                        .font(.callout).foregroundStyle(.secondary)
-                    Button("Allow…") { monitor.requestPermission() }
-                }
+            GridRow {
+                Color.clear.gridCellUnsizedAxes([.horizontal, .vertical])
+                status
+                    .font(.callout)
+                    .frame(height: 22, alignment: .leading)
             }
         }
-        .onDisappear { if recording { stop() } }
+        .onDisappear { if recording { cancel() } }
     }
 
-    private var preview: String {
-        Shortcut(keyCode: nil, keyLabel: nil, modifiers: peak, sideSpecific: shortcut?.sideSpecific ?? false).keys + "…"
+    // MARK: Field
+
+    private var field: some View {
+        ZStack {
+            RoundedRectangle(cornerRadius: 7)
+                .fill(recording ? Color(nsColor: .textBackgroundColor) : Color.primary.opacity(0.08))
+            RoundedRectangle(cornerRadius: 7)
+                .strokeBorder(recording ? Color.accentColor : Color.primary.opacity(0.12), lineWidth: recording ? 2 : 1)
+            fieldText
+                .padding(.horizontal, 52) // room for the buttons on the right, centered
+            HStack(spacing: 4) {
+                Spacer()
+                if recording {
+                    fieldButton("arrow.uturn.backward.circle.fill", help: "Revert (Esc)", action: cancel)
+                        .foregroundStyle(.orange)
+                }
+                if recording || shortcut != nil {
+                    fieldButton("xmark.circle.fill", help: "Clear (Delete)") {
+                        shortcut = nil
+                        recording ? stop() : monitor.register(nil)
+                    }
+                    .foregroundStyle(.secondary)
+                }
+            }
+            .padding(.trailing, 7)
+        }
+        .frame(width: Self.fieldSize.width, height: Self.fieldSize.height)
+        .contentShape(RoundedRectangle(cornerRadius: 7))
+        .onTapGesture { if !recording { begin() } }
+        .background(GeometryReader { g in
+            Color.clear.onAppear { fieldFrame = g.frame(in: .global) }
+                .onChange(of: g.frame(in: .global)) { _, f in fieldFrame = f }
+        })
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Show Pad shortcut")
+        .accessibilityValue(recording ? "Recording" : (shortcut?.keys ?? "None"))
+        .accessibilityAddTraits(.isButton)
+        .accessibilityAction { if !recording { begin() } }
+        .help(hint ?? "Click, then press keys")
     }
+
+    @ViewBuilder private var fieldText: some View {
+        if recording && held.isEmpty {
+            Text(hint ?? "Type Shortcut…").foregroundStyle(.secondary)
+                .lineLimit(1).minimumScaleFactor(0.7)
+        } else if recording {
+            keysText(glyphs: Self.glyphs(held, sides: shortcut?.sideSpecific ?? false), key: nil)
+        } else if let s = shortcut {
+            keysText(glyphs: s.modifierGlyphs, key: s.keyLabel)
+        } else {
+            Text("Record Shortcut").foregroundStyle(.secondary)
+        }
+    }
+
+    /// One line of key symbols; a side shows as a small L or R under its symbol, so even
+    /// four sided modifiers and a key stay short.
+    private func keysText(glyphs: [(symbol: String, side: Side?)], key: String?) -> some View {
+        HStack(spacing: 1) {
+            ForEach(Array(glyphs.enumerated()), id: \.offset) { _, g in
+                VStack(spacing: -2) {
+                    Text(g.symbol).font(.system(size: 14, weight: .medium))
+                    if let side = g.side {
+                        Text(side == .left ? "L" : "R").font(.system(size: 8, weight: .bold)).foregroundStyle(.secondary)
+                    }
+                }
+            }
+            if let key { Text(key).font(.system(size: 14, weight: .medium)).padding(.leading, 1) }
+        }
+        .lineLimit(1)
+        .minimumScaleFactor(0.6)
+    }
+
+    private func fieldButton(_ symbol: String, help: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) { Image(systemName: symbol).font(.system(size: 14)) }
+            .buttonStyle(.plain)
+            .help(help)
+            .accessibilityLabel(help)
+    }
+
+    // MARK: Status
+
+    @ViewBuilder private var status: some View {
+        if shortcut == nil {
+            Label("No shortcut: use the menu to show the pad.", systemImage: "minus.circle")
+                .foregroundStyle(.secondary)
+        } else if shortcut?.needsEventTap != true {
+            Label("This shortcut needs no extra permission.", systemImage: "checkmark.circle")
+                .foregroundStyle(.secondary)
+        } else if monitor.canListen {
+            Label("Input Monitoring is allowed.", systemImage: "checkmark.circle.fill")
+                .foregroundStyle(.secondary)
+        } else if monitor.askedForPermission {
+            HStack(spacing: 8) {
+                Label("Allowed it? Reopen to apply.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Button("Quit and Reopen") { monitor.relaunch() }.controlSize(.small)
+            }
+        } else {
+            HStack(spacing: 8) {
+                Label("Needs Input Monitoring to work.", systemImage: "exclamationmark.triangle.fill")
+                    .foregroundStyle(.orange)
+                Button("Allow…") { monitor.requestPermission() }.controlSize(.small)
+            }
+        }
+    }
+
+    // MARK: Bindings
 
     private var triggerBinding: Binding<Shortcut.Trigger> {
         Binding(get: { shortcut?.trigger ?? .press },
@@ -254,14 +413,31 @@ struct ShortcutRecorder: View {
                 set: { on in shortcut?.sideSpecific = on; monitor.register(shortcut) })
     }
 
+    private static func glyphs(_ mods: [ModifierKind: Side], sides: Bool) -> [(symbol: String, side: Side?)] {
+        Shortcut(keyCode: nil, keyLabel: nil, modifiers: mods, sideSpecific: sides).modifierGlyphs
+    }
+
+    // MARK: Recording
+
     private func begin() {
         recording = true
+        held = [:]
         peak = [:]
         hint = nil
         monitor.setSuspended(true) // don't fire the old shortcut while recording
-        eventMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { e in
+        keyMonitor = NSEvent.addLocalMonitorForEvents(matching: [.keyDown, .flagsChanged]) { e in
             handle(e)
             return nil
+        }
+        // A click anywhere but the field reverts, like the system's shortcut fields.
+        clickMonitor = NSEvent.addLocalMonitorForEvents(matching: [.leftMouseDown, .rightMouseDown]) { e in
+            if let window = e.window, let content = window.contentView {
+                let p = e.locationInWindow
+                let flipped = CGPoint(x: p.x, y: content.bounds.height - p.y)
+                if fieldFrame.contains(flipped) { return e }
+            }
+            cancel()
+            return e
         }
     }
 
@@ -270,6 +446,7 @@ struct ShortcutRecorder: View {
         let state = ModifierState(flags: UInt64(e.modifierFlags.rawValue))
         let current = state.held.mapValues { $0.count == 1 ? $0.first! : .left }
         if e.type == .flagsChanged {
+            held = current
             if state.isEmpty {
                 if !peak.isEmpty { finish(keyCode: nil, label: nil, modifiers: peak) }
             } else if current.count >= peak.count {
@@ -277,7 +454,7 @@ struct ShortcutRecorder: View {
             }
             return
         }
-        if current.isEmpty && (Int(e.keyCode) == kVK_Escape) { return stop() }
+        if current.isEmpty && Int(e.keyCode) == kVK_Escape { return cancel() }
         if current.isEmpty && [kVK_Delete, kVK_ForwardDelete].contains(Int(e.keyCode)) {
             shortcut = nil
             return stop()
@@ -285,7 +462,7 @@ struct ShortcutRecorder: View {
         // A key shortcut must include ⌃, ⌥ or ⌘, or ordinary typing would set it off.
         guard current[.control] != nil || current[.option] != nil || current[.command] != nil else {
             NSSound.beep()
-            hint = "Hold ⌃, ⌥ or ⌘ with the key, or press modifiers alone."
+            hint = "Add ⌃, ⌥ or ⌘, or use modifiers alone"
             return
         }
         finish(keyCode: e.keyCode, label: Shortcut.keyLabel(e), modifiers: current)
@@ -297,11 +474,18 @@ struct ShortcutRecorder: View {
         stop()
     }
 
+    /// Stops recording and keeps the shortcut as it was before.
+    private func cancel() { stop() }
+
     private func stop() {
-        if let eventMonitor { NSEvent.removeMonitor(eventMonitor) }
-        eventMonitor = nil
+        if let keyMonitor { NSEvent.removeMonitor(keyMonitor) }
+        if let clickMonitor { NSEvent.removeMonitor(clickMonitor) }
+        keyMonitor = nil
+        clickMonitor = nil
         recording = false
+        held = [:]
         peak = [:]
+        hint = nil
         monitor.setSuspended(false)
         monitor.register(shortcut)
     }
