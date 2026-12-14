@@ -59,7 +59,7 @@ Install it by copying `LANning Pad.app` to Applications, or with `make install-a
 
 ### Menu bar and pad window
 
-The menu bar icon opens a menu with **Show Pad**, **Open in Browser**, **Copy LAN Link**, **Show QR Code…**, **Start/Stop Sharing**, **Settings…**, **About** and **Quit**.
+The menu bar icon (a small computer: screen lit while sharing, dark while stopped) opens a menu with **Show Pad**, **Open in Browser**, **Copy LAN Link**, **Show QR Code…**, **Start/Stop Sharing**, **Settings…**, **About** and **Quit**.
 
 The pad window has the same controls in its toolbar. On a MacBook with a full menu bar, macOS can hide the icon behind the camera notch, so everything also works from the window.
 
@@ -92,6 +92,15 @@ With **Settings › General › Show connected devices** on, the toolbar shows h
 - **Show LANning Pad in the Dock**: off by default, since the app lives in the menu bar. With the Dock icon, clicking it shows the pad.
 - **Show connected devices.**
 - **Shortcut**: see below.
+
+**Appearance** changes the pad window on this Mac. Other devices' browsers keep their own look.
+
+- **Appearance**: System, Light or Dark, independent of the Mac's setting.
+- **High contrast**: full-strength text and lines, bolder text, and thicker button borders.
+- **Background color** and **Text color**: chosen with the macOS color picker. With only a background color, the text switches between dark and light to stay readable.
+- **Opacity**: below 100%, the desktop and other windows show through the pad. **Blur** frosts them instead, so text stays easy to read.
+- **Menu bar icon**: a computer like the app icon (screen lit while sharing, dark while stopped), the same with network cables (unplugged while stopped), or the antenna from earlier versions. **Blink when a device connects** flashes it when a new device opens the pad.
+- **Restore Defaults** puts the pad window back to normal.
 
 **Help** summarizes this manual and links to it.
 

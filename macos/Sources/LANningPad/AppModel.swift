@@ -13,10 +13,14 @@ final class AppModel {
     @ObservationIgnored private var qrWindow: NSWindow?
     @ObservationIgnored private var settingsWindow: NSWindow?
     @ObservationIgnored private var aboutPanel: AboutPanel?
+    @ObservationIgnored private var blinkTimer: Timer?
+    /// True while the menu bar icon shows its "off" frame during a blink.
+    private(set) var blinkOff = false
 
     init() {
         server = ServerController(settings: settings)
         server.onStateChange = { [weak self] in self?.serverStateChanged() }
+        server.onDeviceConnected = { [weak self] in self?.blink() }
         ShortcutMonitor.shared.action = { [weak self] in self?.showPad() }
     }
 
@@ -165,6 +169,33 @@ final class AppModel {
 
     func quit() { NSApp.terminate(nil) }
 
+    var menuBarImage: NSImage {
+        let style = MenuBarIcon.Style(rawValue: settings.menuBarIconStyle) ?? .monitor
+        return MenuBarIcon.image(style: style, sharing: server.isRunning && !blinkOff)
+    }
+
+    /// Flash the menu bar icon a few times when a new device connects.
+    private func blink() {
+        guard settings.blinkOnConnect, blinkTimer == nil else { return }
+        var flips = 0
+        blinkTimer = Timer.scheduledTimer(withTimeInterval: 0.3, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                guard let self else { return t.invalidate() }
+                flips += 1
+                self.blinkOff.toggle()
+                if flips >= 8 {
+                    t.invalidate()
+                    self.blinkTimer = nil
+                    self.blinkOff = false
+                }
+            }
+        }
+    }
+
+    func applyAppearance() {
+        pad?.apply(settings.padAppearance)
+    }
+
     func showAbout() {
         if aboutPanel == nil { aboutPanel = AboutPanel() }
         aboutPanel!.show()
@@ -193,6 +224,7 @@ final class AppModel {
         let bar = NSHostingView(rootView: PadToolbar(model: self))
         let p = PadWindowController(toolbar: bar, passwordProvider: { [weak self] in self?.settings.effectivePassword ?? "" })
         p.setFloating(settings.floatingPad)
+        p.apply(settings.padAppearance)
         pad = p
         return p
     }

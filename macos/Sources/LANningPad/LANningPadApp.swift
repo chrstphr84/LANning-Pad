@@ -9,10 +9,8 @@ struct LANningPadApp: App {
         MenuBarExtra {
             MenuContent(model: delegate.model)
         } label: {
-            // Distinct symbols so running vs. stopped is visible at a glance.
-            Image(systemName: delegate.model.server.isRunning
-                  ? "antenna.radiowaves.left.and.right"
-                  : "antenna.radiowaves.left.and.right.slash")
+            // Lit screen while sharing, dark while stopped; see MenuBarIcon.
+            Image(nsImage: delegate.model.menuBarImage)
                 .accessibilityLabel(delegate.model.statusLine)
         }
     }

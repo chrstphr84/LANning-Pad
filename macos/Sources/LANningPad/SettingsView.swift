@@ -65,6 +65,7 @@ struct SettingsView: View {
         TabView {
             sharingTab.tabItem { Label("Sharing", systemImage: "antenna.radiowaves.left.and.right") }
             generalTab.tabItem { Label("General", systemImage: "gearshape") }
+            AppearanceView(model: model, settings: settings).tabItem { Label("Appearance", systemImage: "paintpalette") }
             HelpView().tabItem { Label("Help", systemImage: "questionmark.circle") }
         }
         // A grouped Form scrolls, so it has no height of its own; without one the window collapses to its title bar.

@@ -23,6 +23,37 @@ final class AppSettings {
     var showDevices: Bool { didSet { d.set(showDevices, forKey: "showDevices") } }
     var floatingPad: Bool { didSet { d.set(floatingPad, forKey: "floatingPad") } }
     var showDockIcon: Bool { didSet { d.set(showDockIcon, forKey: "showDockIcon") } }
+    // Pad window appearance (see PadAppearance).
+    var appearanceMode: String { didSet { d.set(appearanceMode, forKey: "appearanceMode") } }
+    var customBackground: Bool { didSet { d.set(customBackground, forKey: "customBackground") } }
+    var backgroundColor: String { didSet { d.set(backgroundColor, forKey: "backgroundColor") } }
+    var backgroundOpacity: Double { didSet { d.set(backgroundOpacity, forKey: "backgroundOpacity") } }
+    var blur: Bool { didSet { d.set(blur, forKey: "blur") } }
+    var customText: Bool { didSet { d.set(customText, forKey: "customText") } }
+    var textColor: String { didSet { d.set(textColor, forKey: "textColor") } }
+    var highContrast: Bool { didSet { d.set(highContrast, forKey: "highContrast") } }
+    var menuBarIconStyle: String { didSet { d.set(menuBarIconStyle, forKey: "menuBarIconStyle") } }
+    var blinkOnConnect: Bool { didSet { d.set(blinkOnConnect, forKey: "blinkOnConnect") } }
+
+    var padAppearance: PadAppearance {
+        PadAppearance(mode: PadAppearance.Mode(rawValue: appearanceMode) ?? .system,
+                      customBackground: customBackground, background: backgroundColor,
+                      opacity: min(max(backgroundOpacity, 0.3), 1), blur: blur,
+                      customText: customText, text: textColor, highContrast: highContrast)
+    }
+
+    func resetAppearance() {
+        let def = PadAppearance()
+        appearanceMode = def.mode.rawValue
+        customBackground = def.customBackground
+        backgroundColor = def.background
+        backgroundOpacity = def.opacity
+        blur = def.blur
+        customText = def.customText
+        textColor = def.text
+        highContrast = def.highContrast
+    }
+
     /// BSD name (en0, en7, utun3…) of the interface whose address goes in links and QR codes.
     var preferredInterface: String? { didSet { d.set(preferredInterface, forKey: "preferredInterface") } }
     /// The Show Pad shortcut. Saved as "shortcut"; "hotKey" is the pre-0.8.0 format, read once.
@@ -45,6 +76,16 @@ final class AppSettings {
             "showDevices": true,
             "floatingPad": false,
             "showDockIcon": false,
+            "appearanceMode": "system",
+            "customBackground": false,
+            "backgroundColor": PadAppearance().background,
+            "backgroundOpacity": 1.0,
+            "blur": true,
+            "customText": false,
+            "textColor": PadAppearance().text,
+            "highContrast": false,
+            "menuBarIconStyle": MenuBarIcon.Style.monitor.rawValue,
+            "blinkOnConnect": true,
         ])
         port = d.integer(forKey: "port")
         localOnly = d.bool(forKey: "localOnly")
@@ -61,6 +102,16 @@ final class AppSettings {
         showDevices = d.bool(forKey: "showDevices")
         floatingPad = d.bool(forKey: "floatingPad")
         showDockIcon = d.bool(forKey: "showDockIcon")
+        appearanceMode = d.string(forKey: "appearanceMode") ?? "system"
+        customBackground = d.bool(forKey: "customBackground")
+        backgroundColor = d.string(forKey: "backgroundColor") ?? PadAppearance().background
+        backgroundOpacity = d.double(forKey: "backgroundOpacity")
+        blur = d.bool(forKey: "blur")
+        customText = d.bool(forKey: "customText")
+        textColor = d.string(forKey: "textColor") ?? PadAppearance().text
+        highContrast = d.bool(forKey: "highContrast")
+        menuBarIconStyle = d.string(forKey: "menuBarIconStyle") ?? MenuBarIcon.Style.monitor.rawValue
+        blinkOnConnect = d.bool(forKey: "blinkOnConnect")
         if let data = d.data(forKey: "shortcut") {
             shortcut = try? JSONDecoder().decode(Shortcut.self, from: data) // empty data = cleared
         } else if d.object(forKey: "hotKey") != nil {

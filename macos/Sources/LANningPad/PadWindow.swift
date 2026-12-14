@@ -10,6 +10,7 @@ final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, W
     private let passwordProvider: () -> String
     private var loadedPort: Int?
     private var downloadURLs: [ObjectIdentifier: URL] = [:]
+    private let blurView = NSVisualEffectView()
 
     init(toolbar: NSView, passwordProvider: @escaping () -> String) {
         self.passwordProvider = passwordProvider
@@ -22,7 +23,11 @@ final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, W
             backing: .buffered, defer: false)
         super.init()
         window.title = "LANning Pad"
-        window.contentView = Self.stack(toolbar: toolbar, below: web)
+        blurView.material = .underWindowBackground
+        blurView.blendingMode = .behindWindow
+        blurView.state = .active
+        blurView.isHidden = true
+        window.contentView = Self.stack(toolbar: toolbar, below: web, backdrop: blurView)
         window.minSize = NSSize(width: 320, height: 200)
         window.isReleasedWhenClosed = false // closing only hides it; sharing continues
         window.delegate = self
@@ -42,9 +47,34 @@ final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, W
         window.hidesOnDeactivate = false
     }
 
-    private static func stack(toolbar: NSView, below web: NSView) -> NSView {
+    /// Theme, colors, transparency and contrast for this Mac's pad. The page's own styles
+    /// stay as they are for other devices; this adds a style sheet in this window only.
+    func apply(_ a: PadAppearance) {
+        window.appearance = a.nsAppearance
+        let clear = a.isTranslucent
+        window.isOpaque = !clear
+        window.backgroundColor = clear ? .clear : .windowBackgroundColor
+        // Without this the web view paints an opaque white or black layer under the page.
+        web.setValue(!clear, forKey: "drawsBackground")
+        blurView.isHidden = !(clear && a.blur)
+
+        let script = Self.styleScript(a.css)
+        let ucc = web.configuration.userContentController
+        ucc.removeAllUserScripts()
+        ucc.addUserScript(WKUserScript(source: script, injectionTime: .atDocumentEnd, forMainFrameOnly: true))
+        web.evaluateJavaScript(script)
+    }
+
+    private static func styleScript(_ css: String) -> String {
+        let json = String(data: try! JSONEncoder().encode(css), encoding: .utf8)!
+        return "(() => { let s = document.getElementById('lp-appearance');"
+            + " if (!s) { s = document.createElement('style'); s.id = 'lp-appearance'; document.head.appendChild(s); }"
+            + " s.textContent = \(json); })();"
+    }
+
+    private static func stack(toolbar: NSView, below web: NSView, backdrop: NSView) -> NSView {
         let root = NSView()
-        for v in [toolbar, web] {
+        for v in [backdrop, toolbar, web] {
             v.translatesAutoresizingMaskIntoConstraints = false
             root.addSubview(v)
         }
@@ -56,6 +86,10 @@ final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, W
             web.leadingAnchor.constraint(equalTo: root.leadingAnchor),
             web.trailingAnchor.constraint(equalTo: root.trailingAnchor),
             web.bottomAnchor.constraint(equalTo: root.bottomAnchor),
+            backdrop.topAnchor.constraint(equalTo: root.topAnchor),
+            backdrop.leadingAnchor.constraint(equalTo: root.leadingAnchor),
+            backdrop.trailingAnchor.constraint(equalTo: root.trailingAnchor),
+            backdrop.bottomAnchor.constraint(equalTo: root.bottomAnchor),
         ])
         return root
     }

@@ -4,6 +4,12 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-13
+
+### Added
+- Settings › Appearance for the pad window on this Mac: System, Light or Dark; background and text colors from the macOS color picker; opacity with optional blur; high contrast; Restore Defaults. Changes apply as you make them. With only a background color, text switches between dark and light to stay readable.
+- A new menu bar icon: a one-color version of the app icon's computer, with the screen lit while sharing and dark while stopped. It flashes when a new device connects; that can be turned off. You can also pick a computer with network cables (unplugged while stopped) or the earlier antenna.
+
 ## [0.9.0] - 2026-12-13
 
 ### Added
@@ -132,7 +138,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.9.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.10.0...HEAD
+[0.10.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.9.0...v0.10.0
 [0.9.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.1...v0.9.0
 [0.8.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.0...v0.8.1
 [0.8.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.7.0...v0.8.0
