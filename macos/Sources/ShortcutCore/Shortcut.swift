@@ -256,3 +256,29 @@ public final class ShortcutDetector {
         holdGeneration += 1
     }
 }
+
+/// Decides which key events an active event tap should keep from other apps: the shortcut's
+/// own key presses, so the app in front doesn't play its alert sound for a key it doesn't use.
+/// Modifier-only shortcuts aren't blocked; modifier presses alone don't make that sound.
+public final class KeyBlocker {
+    public var shortcut: Shortcut? { didSet { blocking = false } }
+    private var blocking = false // the matching keyDown was blocked, so block its keyUp too
+
+    public init(shortcut: Shortcut? = nil) { self.shortcut = shortcut }
+
+    public func shouldBlock(_ e: KeyEvent) -> Bool {
+        guard let s = shortcut, let code = s.keyCode else { return false }
+        switch e {
+        case let .keyDown(c, flags, _, _):
+            guard c == code else { return false }
+            blocking = ModifierState(flags: flags).matches(s)
+            return blocking
+        case let .keyUp(c, _):
+            guard c == code, blocking else { return false }
+            blocking = false
+            return true
+        case .flagsChanged:
+            return false
+        }
+    }
+}

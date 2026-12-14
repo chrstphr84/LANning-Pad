@@ -4,6 +4,16 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.12.1] - 2026-12-14
+
+### Added
+- Hold the pointer over the menu bar icon to see the sharing status, any error, and how many devices are connected.
+- **Stop the Sound…** under the shortcut field: with Accessibility allowed, LANning Pad keeps the shortcut's own key presses from other apps, so the app in front no longer plays its alert sound at each tap. Other keys are untouched.
+
+### Changed
+- The update prompt lists up to three highlights and sums up the rest, instead of the full release notes. **Release Notes** still opens them on GitHub.
+- Double- and triple-taps follow the system double-click speed (between 0.35 and 0.6 seconds) instead of a fixed 0.35 seconds.
+
 ## [0.12.0] - 2026-12-14
 
 ### Added
@@ -162,7 +172,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.1...HEAD
+[0.12.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.0...v0.12.1
 [0.12.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.11.0...v0.12.0
 [0.11.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.10.0...v0.11.0
 [0.10.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.9.0...v0.10.0

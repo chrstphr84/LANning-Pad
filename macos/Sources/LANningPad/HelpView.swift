@@ -24,7 +24,7 @@ struct HelpView: View {
                 topic("Pad window", "Settings › Appearance sets light or dark, colors, transparency and high contrast for the pad window on this Mac, and shows what each menu bar icon means. Other devices keep their browser's look.")
             }
             Section("Shortcut") {
-                topic("Show Pad", "Settings › General. A plain key combination works right away. Double-tap, triple-tap, long press, modifier-only and left/right shortcuts need Input Monitoring. After updating the app, if such a shortcut stops working, remove LANning Pad in System Settings › Privacy & Security › Input Monitoring and allow it again.")
+                topic("Show Pad", "Settings › General. A plain key combination works right away. Double-tap, triple-tap, long press, modifier-only and left/right shortcuts need Input Monitoring. If the app in front beeps at each press, Stop the Sound… asks for Accessibility so the shortcut's key presses don't reach it. After updating the app, if such a shortcut stops working, remove LANning Pad in System Settings › Privacy & Security › Input Monitoring and allow it again.")
             }
             Section("Updates") {
                 topic("Check for Updates", "In the menu, or Settings › General. Installs the new version over this one and reopens it. After an update, a shortcut that needs Input Monitoring may need it allowed again.")

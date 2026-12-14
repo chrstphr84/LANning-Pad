@@ -84,6 +84,8 @@ The menu bar icon is a small computer with a network cable on each side, and sho
 | Arrows over the cables | The pad just changed, on any device. |
 | Unplugged, red ✕ | Sharing couldn't start, for example because the port is taken. The menu says why. |
 
+Hold the pointer over it to see the sharing status, the address, any error, and how many devices are connected.
+
 It opens a menu with **Show Pad**, **Open in Browser**, **Copy LAN Link**, **Show QR Code…**, **Start/Stop Sharing**, **Settings…**, **About** and **Quit**.
 
 The pad window has the same controls in its toolbar. On a MacBook with a full menu bar, macOS can hide the icon behind the camera notch, so everything also works from the window.
@@ -144,6 +146,10 @@ The menu beside the field sets how it triggers: **Press**, **Double-tap**, **Tri
 
 A plain press of a combination needs no permission. Every other kind needs **Input Monitoring**, which lets the app see key presses without changing them. The line under the field says whether the shortcut needs it and whether it's in effect, with **Allow…** when it's missing.
 
+The app in front may play its alert sound when you press a key combination it doesn't use, once per press. To stop that, click **Stop the Sound…** under the field and allow LANning Pad in **System Settings › Privacy & Security › Accessibility**. LANning Pad then keeps the shortcut's own key presses from other apps; every other key goes through as usual. Modifier-only shortcuts don't cause the sound, so they don't need it.
+
+Double- and triple-taps can be as far apart as your double-click speed in **System Settings › Mouse** (or **Trackpad**), between 0.35 and 0.6 seconds.
+
 The app is signed without an Apple Developer certificate, so macOS treats each new build as a different app. After updating, if the line says Input Monitoring is needed even though the switch in **System Settings › Privacy & Security › Input Monitoring** is on:
 
 1. Remove LANning Pad from that list with **−**.
@@ -160,7 +166,7 @@ If it's opened from anywhere other than Applications, the app offers to move its
 
 From source, `make install-app` builds the app, quits the copy in Applications if it's running, replaces it, and reopens it.
 
-**Check for Updates…** in the menu, the pad window's ⋯ menu, or **Settings › General › Updates** looks for a newer release on GitHub. If there is one, it shows the release notes and offers **Install and Relaunch**, which downloads the new version, replaces this copy in place and reopens it. The app also checks on its own once a day while **Check for updates automatically** is on. That check sends nothing about you or your devices; it reads the public release list.
+**Check for Updates…** in the menu, the pad window's ⋯ menu, or **Settings › General › Updates** looks for a newer release on GitHub. If there is one, it lists a few highlights (the rest is summed up as improvements and bug fixes; **Release Notes** opens the full notes on GitHub) and offers **Install and Relaunch**, which downloads the new version, replaces this copy in place and reopens it. The app also checks on its own once a day while **Check for updates automatically** is on. That check sends nothing about you or your devices; it reads the public release list.
 
 ### Keeping permissions across updates
 

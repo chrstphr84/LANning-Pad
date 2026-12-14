@@ -76,6 +76,11 @@ final class ShortcutMonitor {
     private(set) var canListen = false
     /// Set once the user has asked for the permission; macOS may need a relaunch to apply it.
     private(set) var askedForPermission = false
+    /// True when the tap can also keep the shortcut's key presses from other apps, which stops
+    /// the app in front from beeping at a key it doesn't use. Needs Accessibility, not just
+    /// Input Monitoring, because it changes what other apps receive.
+    private(set) var blocksKeys = false
+    private(set) var askedForAccessibility = false
 
     @ObservationIgnored private var shortcut: Shortcut?
     @ObservationIgnored private var suspended = false
@@ -84,12 +89,17 @@ final class ShortcutMonitor {
     @ObservationIgnored private var tap: CFMachPort?
     @ObservationIgnored private var tapSource: CFRunLoopSource?
     @ObservationIgnored private var retryTimer: Timer?
+    @ObservationIgnored private var trustTimer: Timer?
+    @ObservationIgnored private let blocker = KeyBlocker()
     @ObservationIgnored private lazy var detector: ShortcutDetector = {
         let d = ShortcutDetector { delay, work in
             // The detector lives on the main thread and is only ever called back there.
             nonisolated(unsafe) let work = work
             DispatchQueue.main.asyncAfter(deadline: .now() + delay) { work() }
         }
+        // Taps as far apart as a double-click, within reason: a fixed 0.35 s was too quick
+        // for some people's triple-taps.
+        d.tapInterval = min(max(NSEvent.doubleClickInterval, 0.35), 0.6)
         d.onFire = { [weak self] in
             if Self.debug { Self.log.notice("fired") }
             self?.action?()
@@ -120,6 +130,26 @@ final class ShortcutMonitor {
         apply()
     }
 
+    /// Asks for Accessibility so the shortcut's key presses can be kept from other apps.
+    /// The first call shows the system prompt; later calls open the pane. Picked up without a relaunch.
+    func requestAccessibility() {
+        let prompt = kAXTrustedCheckOptionPrompt.takeUnretainedValue() as String
+        if !AXIsProcessTrustedWithOptions([prompt: true] as CFDictionary), askedForAccessibility {
+            NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!)
+        }
+        askedForAccessibility = true
+        trustTimer?.invalidate()
+        var checks = 0
+        trustTimer = Timer.scheduledTimer(withTimeInterval: 2, repeats: true) { [weak self] t in
+            MainActor.assumeIsolated {
+                checks += 1
+                guard let self, AXIsProcessTrusted() || checks > 150 else { return }
+                t.invalidate()
+                self.apply()
+            }
+        }
+    }
+
     /// Quits and opens the app again, for when macOS only applies a new grant at launch.
     func relaunch() {
         let p = Process()
@@ -135,6 +165,7 @@ final class ShortcutMonitor {
         stopTap()
         retryTimer?.invalidate()
         retryTimer = nil
+        blocksKeys = false
         guard let s = shortcut, !suspended else { return }
 
         if !s.needsEventTap, let code = s.keyCode {
@@ -142,7 +173,8 @@ final class ShortcutMonitor {
             return
         }
         detector.shortcut = s
-        canListen = startTap()
+        blocker.shortcut = s
+        canListen = startTap(blocking: AXIsProcessTrusted() && !s.isModifierOnly)
         if Self.debug {
             Self.log.notice("listening=\(self.canListen, privacy: .public) shortcut=\(s.summary, privacy: .public)")
         }
@@ -157,7 +189,7 @@ final class ShortcutMonitor {
     }
 
     private func probeTap() -> Bool {
-        guard let port = makeTap() else { return false }
+        guard let port = makeTap(blocking: false) else { return false }
         defer { CFMachPortInvalidate(port) }
         return Self.ownTapGetsKeys()
     }
@@ -194,22 +226,31 @@ final class ShortcutMonitor {
 
     // MARK: Event tap
 
-    private func makeTap() -> CFMachPort? {
+    /// A listen-only tap, or with `blocking` an active one that can drop the shortcut's own keys.
+    private func makeTap(blocking: Bool) -> CFMachPort? {
         let mask = (1 << CGEventType.keyDown.rawValue) | (1 << CGEventType.keyUp.rawValue)
             | (1 << CGEventType.flagsChanged.rawValue)
         guard let port = CGEvent.tapCreate(
-            tap: .cgSessionEventTap, place: .headInsertEventTap, options: .listenOnly,
+            tap: .cgSessionEventTap, place: .headInsertEventTap, options: blocking ? .defaultTap : .listenOnly,
             eventsOfInterest: CGEventMask(mask), callback: { _, type, event, _ in
                 // Added to the main run loop, so this runs on the main thread.
-                MainActor.assumeIsolated { ShortcutMonitor.shared.received(type, event) }
-                return Unmanaged.passUnretained(event)
+                let drop = MainActor.assumeIsolated { ShortcutMonitor.shared.received(type, event) }
+                return drop ? nil : Unmanaged.passUnretained(event)
             }, userInfo: nil)
         else { return nil }
         return port
     }
 
-    private func startTap() -> Bool {
-        guard let port = makeTap() else { return false }
+    private func startTap(blocking: Bool) -> Bool {
+        if blocking, startTap(port: makeTap(blocking: true)) {
+            blocksKeys = true
+            return true
+        }
+        return startTap(port: makeTap(blocking: false))
+    }
+
+    private func startTap(port: CFMachPort?) -> Bool {
+        guard let port else { return false }
         guard Self.ownTapGetsKeys() else {
             CFMachPortInvalidate(port)
             return false
@@ -235,7 +276,8 @@ final class ShortcutMonitor {
     private static let debug = UserDefaults.standard.bool(forKey: "debugShortcuts")
     private static let log = Logger(subsystem: "io.github.chrstphr84.lanningpad", category: "shortcut")
 
-    private func received(_ type: CGEventType, _ e: CGEvent) {
+    /// Feeds the detector; returns true when the event should be kept from other apps.
+    private func received(_ type: CGEventType, _ e: CGEvent) -> Bool {
         // The app's own clock at arrival: CGEvent timestamps aren't reliably nanoseconds.
         let time = ProcessInfo.processInfo.systemUptime
         if Self.debug {
@@ -243,21 +285,25 @@ final class ShortcutMonitor {
             let rep = e.getIntegerValueField(.keyboardEventAutorepeat)
             Self.log.notice("tap type=\(type.rawValue, privacy: .public) code=\(code, privacy: .public) flags=\(String(e.flags.rawValue, radix: 16), privacy: .public) repeat=\(rep, privacy: .public) t=\(time, privacy: .public)")
         }
+        let event: KeyEvent
         switch type {
         case .keyDown:
-            detector.handle(.keyDown(code: UInt16(e.getIntegerValueField(.keyboardEventKeycode)), flags: e.flags.rawValue,
-                                     isRepeat: e.getIntegerValueField(.keyboardEventAutorepeat) != 0, time: time))
+            event = .keyDown(code: UInt16(e.getIntegerValueField(.keyboardEventKeycode)), flags: e.flags.rawValue,
+                             isRepeat: e.getIntegerValueField(.keyboardEventAutorepeat) != 0, time: time)
         case .keyUp:
-            detector.handle(.keyUp(code: UInt16(e.getIntegerValueField(.keyboardEventKeycode)), time: time))
+            event = .keyUp(code: UInt16(e.getIntegerValueField(.keyboardEventKeycode)), time: time)
         case .flagsChanged:
-            detector.handle(.flagsChanged(flags: e.flags.rawValue, time: time))
+            event = .flagsChanged(flags: e.flags.rawValue, time: time)
         case .tapDisabledByTimeout, .tapDisabledByUserInput:
             // macOS switches off taps it thinks are stuck; turn it back on.
             if let tap { CGEvent.tapEnable(tap: tap, enable: true) }
             detector.reset()
+            return false
         default:
-            break
+            return false
         }
+        detector.handle(event)
+        return blocksKeys && blocker.shouldBlock(event)
     }
 }
 
@@ -406,6 +452,19 @@ struct ShortcutRecorder: View {
         } else if monitor.canListen {
             Label("Input Monitoring is allowed.", systemImage: "checkmark.circle.fill")
                 .foregroundStyle(.secondary)
+            if shortcut?.isModifierOnly == false {
+                if monitor.blocksKeys {
+                    Label("Other apps don't receive this shortcut's key presses, so they don't play an alert sound.", systemImage: "speaker.slash")
+                        .foregroundStyle(.secondary)
+                } else {
+                    HStack(spacing: 8) {
+                        Label("The app in front may play an alert sound for each press.", systemImage: "speaker.wave.2")
+                            .foregroundStyle(.secondary)
+                        Button("Stop the Sound…") { monitor.requestAccessibility() }.controlSize(.small)
+                            .help("Asks for Accessibility, which lets LANning Pad keep this shortcut's key presses from other apps.")
+                    }
+                }
+            }
         } else if monitor.askedForPermission {
             HStack(spacing: 8) {
                 Label("Allowed it? Reopen to apply.", systemImage: "exclamationmark.triangle.fill")

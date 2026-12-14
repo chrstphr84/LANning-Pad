@@ -190,6 +190,17 @@ final class AppModel {
 
     var menuBarImage: NSImage { MenuBarIcon.image(menuBarState) }
 
+    /// Shown when hovering over the menu bar icon.
+    var menuBarToolTip: String {
+        var lines = ["LANning Pad", statusLine]
+        if case .failed(let msg) = server.state { lines.append(msg) }
+        if server.isRunning, settings.showDevices {
+            let n = remoteDevices.filter(\.active).count
+            lines.append(n == 1 ? "1 device connected" : "\(n) devices connected")
+        }
+        return lines.joined(separator: "\n")
+    }
+
     /// Show the syncing icon until the pad has been quiet for a moment.
     private func showSyncing() {
         syncing = true

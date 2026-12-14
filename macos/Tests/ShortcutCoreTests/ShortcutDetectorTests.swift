@@ -213,3 +213,28 @@ let rightOpt = Shortcut(keyCode: nil, keyLabel: nil, modifiers: [.option: .right
         #expect(back == s)
     }
 }
+
+@Suite struct KeyBlocking {
+    let cmdOptL = Shortcut(keyCode: 37, keyLabel: "L", modifiers: [.command: .left, .option: .left], sideSpecific: false, trigger: .tripleTap)
+    let cmdOpt: UInt64 = 0x100000 | 0x80000 | 0x8 | 0x20
+
+    @Test func blocksTheShortcutsKeyDownAndItsKeyUp() {
+        let b = KeyBlocker(shortcut: cmdOptL)
+        #expect(b.shouldBlock(.keyDown(code: 37, flags: cmdOpt, isRepeat: false, time: 0)))
+        #expect(b.shouldBlock(.keyDown(code: 37, flags: cmdOpt, isRepeat: true, time: 0.1)))
+        #expect(b.shouldBlock(.keyUp(code: 37, time: 0.2)))
+    }
+
+    @Test func letsOtherKeysAndPlainLThrough() {
+        let b = KeyBlocker(shortcut: cmdOptL)
+        #expect(!b.shouldBlock(.keyDown(code: 37, flags: 0, isRepeat: false, time: 0)))
+        #expect(!b.shouldBlock(.keyUp(code: 37, time: 0.1)))
+        #expect(!b.shouldBlock(.keyDown(code: 38, flags: cmdOpt, isRepeat: false, time: 0.2)))
+        #expect(!b.shouldBlock(.flagsChanged(flags: cmdOpt, time: 0.3)))
+    }
+
+    @Test func neverBlocksModifierOnlyShortcuts() {
+        let b = KeyBlocker(shortcut: Shortcut(keyCode: nil, keyLabel: nil, modifiers: [.command: .left], sideSpecific: false, trigger: .doubleTap))
+        #expect(!b.shouldBlock(.keyDown(code: 37, flags: 0x100008, isRepeat: false, time: 0)))
+    }
+}

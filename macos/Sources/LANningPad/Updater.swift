@@ -97,9 +97,9 @@ final class Updater {
         let a = NSAlert()
         a.messageText = "LANning Pad \(version) is available"
         var info = "You have \(current)."
-        if let notes = r.notes?.trimmingCharacters(in: .whitespacesAndNewlines), !notes.isEmpty {
-            info += "\n\n" + String(notes.prefix(1200))
-        }
+        // A short summary; the full notes can be long, and Release Notes opens them.
+        let summary = ReleaseSummary.text(r.notes ?? "")
+        if !summary.isEmpty { info += " What's new:\n\n" + summary }
         a.informativeText = info
         a.addButton(withTitle: "Install and Relaunch")
         a.addButton(withTitle: "Later")

@@ -12,6 +12,7 @@ struct LANningPadApp: App {
             // Cables unplugged while stopped, plugged in while sharing; see MenuBarIcon.
             Image(nsImage: delegate.model.menuBarImage)
                 .accessibilityLabel(delegate.model.statusLine)
+                .help(delegate.model.menuBarToolTip)
         }
         // The app menu, shown when the Dock icon is on: our About and Settings, with ⌘,.
         .commands {
