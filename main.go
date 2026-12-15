@@ -77,7 +77,7 @@ Examples:
   lanpad -update                          install the latest release over this binary
 
 The pad uses plain HTTP: text, files and the password travel unencrypted, so use it
-on networks you trust. Full manual: https://github.com/chrstphr84/lanning-pad/blob/main/MANUAL.md
+on networks you trust. Full manual: https://github.com/chrstphr84/LANning-Pad/blob/main/MANUAL.md
 
 Options (each can be written with - or --):
 `

@@ -147,7 +147,7 @@ The menu beside the field sets how it triggers: **Press**, **Double-tap**, **Tri
 
 A plain press of a combination needs no permission. Every other kind needs **Input Monitoring**, which lets the app see key presses without changing them. The line under the field says whether the shortcut needs it and whether it's in effect, with **Allow…** when it's missing.
 
-The app in front may play its alert sound when you press a key combination it doesn't use, once per press. To stop that, click **Stop the Sound…** under the field and allow LANning Pad in **System Settings › Privacy & Security › Accessibility**. LANning Pad then keeps the shortcut's own key presses from other apps; every other key goes through as usual. Modifier-only shortcuts don't cause the sound, so they don't need it.
+The app in front may play its alert sound when you press a key combination it doesn't use, once per press. To stop that, click the ⓘ beside "Input Monitoring is allowed." under the field, then **Stop the Sound…**, and allow LANning Pad in **System Settings › Privacy & Security › Accessibility**. LANning Pad then keeps the shortcut's own key presses from other apps; every other key goes through as usual. Modifier-only shortcuts don't cause the sound, so they don't need it.
 
 Double- and triple-taps can be as far apart as your double-click speed in **System Settings › Mouse** (or **Trackpad**), between 0.35 and 0.6 seconds.
 
@@ -159,15 +159,25 @@ The app is signed without an Apple Developer certificate, so macOS treats each n
 
 ## Installing and updating
 
+### The install script
+
+On macOS or Linux, one command installs the latest release:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/chrstphr84/LANning-Pad/main/install.sh | sh
+```
+
+On a Mac it installs **LANning Pad** in Applications (or `~/Applications` if Applications isn't writable) and `lanpad` in `/usr/local/bin`; on Linux, just `lanpad`. Add `sh -s -- --app-only` or `--cli-only` to install one of them, and set `LANPAD_BIN_DIR` to put `lanpad` elsewhere. Each download is checked against the release's `SHA256SUMS` before anything is installed. A running copy of the app is quit, replaced and reopened. Files downloaded this way aren't marked as coming from the internet, so the app opens without the right-click step below.
+
 ### The Mac app
 
-Download `LANning-Pad.zip` from the [latest release](https://github.com/chrstphr84/lanning-pad/releases/latest), unzip it, and open **LANning Pad**. Because the app isn't notarized by Apple, the first open needs a right-click on the app, then **Open**, then **Open** again.
+Or download `LANning-Pad.zip` from the [latest release](https://github.com/chrstphr84/LANning-Pad/releases/latest), unzip it, and open **LANning Pad**. Because the app isn't notarized by Apple, the first open needs a right-click on the app, then **Open**, then **Open** again.
 
 If it's opened from anywhere other than Applications, the app offers to move itself there. When a copy is already in Applications, it quits that copy and replaces it, so you keep one copy and its settings.
 
 From source, `make install-app` builds the app, quits the copy in Applications if it's running, replaces it, and reopens it.
 
-**Check for Updates…** in the menu, the pad window's ⋯ menu, or **Settings › General › Updates** looks for a newer release on GitHub. If there is one, it lists a few highlights (the rest is summed up as improvements and bug fixes; **Release Notes** opens the full notes on GitHub) and offers **Install and Relaunch**, which downloads the new version, replaces this copy in place and reopens it. The app also checks on its own once a day while **Check for updates automatically** is on. That check sends nothing about you or your devices; it reads the public release list.
+**Check for Updates…** in the menu, the pad window's ⋯ menu, or **Settings › General › Updates** looks for a newer release on GitHub. If there is one, it lists a few highlights (the rest is summed up as improvements and bug fixes; **Release Notes** opens the full notes on GitHub) and offers **Install and Relaunch**, which downloads the new version, replaces this copy in place and reopens it. The app also checks on its own once a day. That check sends nothing about you or your devices; it reads the public release list.
 
 ### Keeping permissions across updates
 

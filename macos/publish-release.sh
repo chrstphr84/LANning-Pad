@@ -20,4 +20,5 @@ gh release create "$TAG" --title "LANning Pad $VERSION" --notes-file "$NOTES" --
 	dist/lanpad-macos \
 	dist/lanpad-linux-amd64 \
 	dist/lanpad-linux-arm64 \
-	dist/lanpad-windows-amd64.exe
+	dist/lanpad-windows-amd64.exe \
+	dist/SHA256SUMS

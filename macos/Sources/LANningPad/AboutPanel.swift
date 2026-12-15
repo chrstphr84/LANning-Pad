@@ -45,7 +45,7 @@ struct AboutView: View {
             Text("A shared text pad and file handoff for devices on your network.")
                 .font(.callout).multilineTextAlignment(.center).foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Link("github.com/chrstphr84/lanning-pad", destination: URL(string: "https://github.com/chrstphr84/lanning-pad")!)
+            Link("github.com/chrstphr84/LANning-Pad", destination: URL(string: "https://github.com/chrstphr84/LANning-Pad")!)
                 .font(.callout)
             Button("Close", action: close)
                 .keyboardShortcut(.defaultAction)

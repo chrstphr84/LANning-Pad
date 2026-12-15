@@ -45,7 +45,7 @@ func TestAssetName(t *testing.T) {
 
 func TestTrustedDownload(t *testing.T) {
 	for raw, want := range map[string]bool{
-		"https://github.com/chrstphr84/lanning-pad/releases/download/v1.0.0/lanpad-macos": true,
+		"https://github.com/chrstphr84/LANning-Pad/releases/download/v1.0.0/lanpad-macos": true,
 		"https://objects.githubusercontent.com/x":                                         true,
 		"http://github.com/x":               false,
 		"https://github.com.evil.example/x": false,
@@ -62,7 +62,7 @@ func fakeRelease(t *testing.T, tag, assetURL string, size int) *httptest.Server 
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		json.NewEncoder(w).Encode(map[string]any{
-			"tag_name": tag, "html_url": "https://github.com/chrstphr84/lanning-pad/releases/tag/" + tag,
+			"tag_name": tag, "html_url": "https://github.com/chrstphr84/LANning-Pad/releases/tag/" + tag,
 			"assets": []map[string]any{{"name": "lanpad-linux-amd64", "browser_download_url": assetURL, "size": size}},
 		})
 	}))

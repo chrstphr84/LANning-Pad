@@ -37,9 +37,10 @@ app:
 install-app: app
 	macos/install-app.sh
 
-# Everything a GitHub release carries, in dist/: the zipped app plus lanpad for each platform.
+# Everything a GitHub release carries, in dist/: the zipped app, lanpad for each platform, and SHA256SUMS for install.sh.
 release-assets: all app
 	cd dist && rm -f LANning-Pad.zip && ditto -c -k --keepParent "LANning Pad.app" LANning-Pad.zip
+	cd dist && shasum -a 256 LANning-Pad.zip lanpad-macos lanpad-linux-amd64 lanpad-linux-arm64 lanpad-windows-amd64.exe > SHA256SUMS
 
 # Creates the GitHub release for the current VERSION tag with the assets and changelog notes.
 publish-release: release-assets

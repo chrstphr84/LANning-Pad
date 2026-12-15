@@ -46,7 +46,7 @@ Run these in a normal Terminal window on the Mac, not over SSH, so macOS can sho
 
 1. **Get the code.**
    ```bash
-   git clone https://github.com/chrstphr84/lanning-pad.git && cd lanning-pad
+   git clone https://github.com/chrstphr84/LANning-Pad.git && cd LANning-Pad
    git config user.email christophernoel@gmail.com
    ```
    This needs Xcode 16 or later (`xcode-select -p` should print a path) and Go (`go version`).

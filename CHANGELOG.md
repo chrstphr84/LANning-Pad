@@ -4,6 +4,17 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.16.0] - 2026-12-14
+
+### Added
+- **Install script**: `curl -fsSL https://raw.githubusercontent.com/chrstphr84/LANning-Pad/main/install.sh | sh` installs the app and `lanpad` on a Mac, or `lanpad` on Linux, and checks each download against the release's new `SHA256SUMS`.
+
+### Changed
+- The repository is now `chrstphr84/LANning-Pad`; links in the app, `lanpad` and the docs point there. Old links still work.
+- The app always checks for updates once a day; the setting and the "last checked" line are gone from Settings.
+- The alert-sound note under the shortcut moved behind an ⓘ button, with **Stop the Sound…** inside, so it no longer squeezes into a narrow column.
+- More room between the Settings title bar and its tabs. The README starts with how to install.
+
 ## [0.15.0] - 2026-12-14
 
 ### Added
@@ -191,22 +202,23 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/lanning-pad/compare/v0.15.0...HEAD
-[0.15.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.14.0...v0.15.0
-[0.14.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.13.0...v0.14.0
-[0.13.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.1...v0.13.0
-[0.12.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.12.0...v0.12.1
-[0.12.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.11.0...v0.12.0
-[0.11.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.10.0...v0.11.0
-[0.10.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.9.0...v0.10.0
-[0.9.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.1...v0.9.0
-[0.8.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.8.0...v0.8.1
-[0.8.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.7.0...v0.8.0
-[0.7.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.6.0...v0.7.0
-[0.6.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.5.0...v0.6.0
-[0.5.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.1...v0.5.0
-[0.4.1]: https://github.com/chrstphr84/lanning-pad/compare/v0.4.0...v0.4.1
-[0.4.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.3.0...v0.4.0
-[0.3.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.2.0...v0.3.0
-[0.2.0]: https://github.com/chrstphr84/lanning-pad/compare/v0.1.0...v0.2.0
-[0.1.0]: https://github.com/chrstphr84/lanning-pad/releases/tag/v0.1.0
+[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.16.0...HEAD
+[0.16.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.15.0...v0.16.0
+[0.15.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.14.0...v0.15.0
+[0.14.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.13.0...v0.14.0
+[0.13.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.12.1...v0.13.0
+[0.12.1]: https://github.com/chrstphr84/LANning-Pad/compare/v0.12.0...v0.12.1
+[0.12.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.11.0...v0.12.0
+[0.11.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.10.0...v0.11.0
+[0.10.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.9.0...v0.10.0
+[0.9.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.8.1...v0.9.0
+[0.8.1]: https://github.com/chrstphr84/LANning-Pad/compare/v0.8.0...v0.8.1
+[0.8.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.7.0...v0.8.0
+[0.7.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.6.0...v0.7.0
+[0.6.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.5.0...v0.6.0
+[0.5.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.4.1...v0.5.0
+[0.4.1]: https://github.com/chrstphr84/LANning-Pad/compare/v0.4.0...v0.4.1
+[0.4.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.3.0...v0.4.0
+[0.3.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.2.0...v0.3.0
+[0.2.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.1.0...v0.2.0
+[0.1.0]: https://github.com/chrstphr84/LANning-Pad/releases/tag/v0.1.0

@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const releasesAPI = "https://api.github.com/repos/chrstphr84/lanning-pad/releases/latest"
+const releasesAPI = "https://api.github.com/repos/chrstphr84/LANning-Pad/releases/latest"
 
 type release struct {
 	Tag     string `json:"tag_name"`

@@ -3,6 +3,22 @@
 
 One shared text box for machines on the same network. Run `lanpad` on one machine, then open the URL it prints in a browser on any other machine. Text syncs both ways about once a second and is saved to `~/.lanpad.txt`.
 
+## Install
+
+On a Mac, this installs the menu bar app in Applications and the `lanpad` command in `/usr/local/bin`. On Linux it installs `lanpad`.
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/chrstphr84/LANning-Pad/main/install.sh | sh
+```
+
+- `sh -s -- --app-only` or `sh -s -- --cli-only` installs just one of them. `LANPAD_BIN_DIR=~/bin` puts `lanpad` somewhere else.
+- It downloads the [latest release](https://github.com/chrstphr84/LANning-Pad/releases/latest) and checks each file against the release's `SHA256SUMS`. If the app is running, it quits it, replaces it and reopens it.
+- Installing in `/usr/local/bin` may ask for your administrator password.
+- The other devices need nothing: they open the pad in a browser.
+- On Windows, download `lanpad-windows-amd64.exe` from the latest release.
+
+After that, **Check for Updates…** in the app and `lanpad -update` keep it current.
+
 The status in the bottom corner shows **Saving…**, **Saved to host**, or **Unsaved**. If the host can't be reached, your text stays in the page and saves when the host is back. If two devices edit at once, the second one to save sees a banner and chooses **Keep my version** or **Load host copy**. Nothing is overwritten without that choice. **Copy text** copies the whole pad, which is handy on a phone.
 
 The full guide to the app and the command-line tool is in **[MANUAL.md](MANUAL.md)**. `lanpad --help` lists every option.
@@ -55,7 +71,7 @@ Drag files onto the pad, or use **Add files…** (the way to do it on a phone). 
 `LANning Pad.app` runs the same server from the menu bar, so you don't need Terminal. It's optional: the `lanpad` command works on its own, and both serve the same page and the same `~/.lanpad.txt`. Don't run both at once on the same port. The app tells you if the port is taken.
 
 - **Show Pad** opens the pad in its own window. Closing the window keeps sharing on. The default global shortcut is ⌃⌥⌘L. Change it in **Settings › General**: click the field, then press a key combination or modifier keys alone (Esc, ↺ or clicking elsewhere reverts; Delete or ⓧ clears), and pick **Press**, **Double-tap**, **Triple-tap** or **Long press** from the menu beside it. Tick **Left and right keys are different** to make, for example, only the right ⌥ count; the field then shows a small L or R under each modifier. The line under the field says whether the shortcut needs Input Monitoring and whether it's in effect.
-- A plain press of a key combination needs no permission. Every other shortcut (taps, long press, modifiers alone, or left/right only) needs **Input Monitoring**, which lets the app see key presses but not change them. Settings shows an **Allow…** button when it's needed. With such a shortcut, the app in front may beep at each press; **Stop the Sound…** asks for Accessibility so LANning Pad can keep just the shortcut's key presses from other apps. Because the app is ad-hoc signed, macOS sees each new build as a different app: after updating, if the shortcut stops working while the switch in **System Settings › Privacy & Security › Input Monitoring** is still on, remove the LANning Pad entry with **−**, quit and reopen the app, and click **Allow…** again.
+- A plain press of a key combination needs no permission. Every other shortcut (taps, long press, modifiers alone, or left/right only) needs **Input Monitoring**, which lets the app see key presses but not change them. Settings shows an **Allow…** button when it's needed. With such a shortcut, the app in front may beep at each press; the ⓘ under the field has **Stop the Sound…**, which asks for Accessibility so LANning Pad can keep just the shortcut's key presses from other apps. Because the app is ad-hoc signed, macOS sees each new build as a different app: after updating, if the shortcut stops working while the switch in **System Settings › Privacy & Security › Input Monitoring** is still on, remove the LANning Pad entry with **−**, quit and reopen the app, and click **Allow…** again.
 - **Open in Browser** (the system default browser, or another one picked in **Settings › General**), **Copy LAN Link** and **Show QR Code…** (scan it from a phone). Links and QR codes never include the password.
 - When the Mac has several networks (Wi-Fi, Ethernet, VPN, virtual machine networks), choose which address goes in links and QR codes.
 - If the port is already taken, for example by a `lanpad` you started in a Terminal window you can't find, choose **Stop Other Server…**. The app shows which process holds the port and asks before stopping it, then starts sharing. It only sees your own processes, and it won't force-quit a program that isn't a LANning Pad server.
@@ -72,7 +88,7 @@ Drag files onto the pad, or use **Add files…** (the way to do it on a phone). 
 - **⌘,** opens Settings from the pad window, or from the app menu when the Dock icon is on.
 - **Settings** has four tabs. **Sharing**: port, **This Mac only**, the pad file, password and Browse Folder. **General**: start sharing and show the pad when the app opens, an opt-in **Start at login**, window and Dock options, connected devices, and the Show Pad shortcut. **Help**: a summary with links to the manual.
 
-Build it with `make app` (needs Xcode 16 or later) and install it with `make install-app`, or copy `dist/LANning Pad.app` to `/Applications` yourself. The app is ad-hoc signed, so on another Mac, right-click it and choose **Open** the first time. The first time sharing starts, macOS asks whether `lanpad` may accept incoming connections. Click **Allow**, or other devices can't connect.
+The [install script](#install) is the easiest way to get it. To build it yourself, run `make app` (needs Xcode 16 or later) and install it with `make install-app`, or copy `dist/LANning Pad.app` to `/Applications`. A copy downloaded in a browser isn't notarized by Apple, so the first time, right-click it and choose **Open**. The first time sharing starts, macOS asks whether `lanpad` may accept incoming connections. Click **Allow**, or other devices can't connect.
 
 The app stores the password in `~/Library/Application Support/LANning Pad/password`, readable only by you, rather than in the Keychain. An ad-hoc-signed app gets a new code identity with every build, so a Keychain item would trigger an access prompt after each update. The pad's text is itself a plain owner-only file, so this gives it the same protection.
 
@@ -110,8 +126,5 @@ make publish-release # GitHub release for the pushed VERSION tag, notes from CHA
 ```
 
 `macos/make-signing-cert.sh` creates a local signing identity once. Builds signed with it keep macOS permissions such as Input Monitoring across updates; ad-hoc builds don't. Setup steps and troubleshooting are in [docs/SIGNING-SETUP.md](docs/SIGNING-SETUP.md).
-
-```
-```
 
 A binary copied to another Mac by download or AirDrop gets quarantined by Gatekeeper. Clear the quarantine with `xattr -d com.apple.quarantine lanpad`. Copying with `scp` or a USB drive doesn't add the quarantine.

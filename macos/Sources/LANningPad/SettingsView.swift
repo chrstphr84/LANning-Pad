@@ -76,7 +76,9 @@ struct SettingsView: View {
             HelpView().tabItem { Label("Help", systemImage: "questionmark.circle") }
         }
         // A grouped Form scrolls, so it has no height of its own; without one the window collapses to its title bar.
-        .frame(width: 580, height: 740)
+        // Room between the title bar and the tab buttons.
+        .padding(.top, 10)
+        .frame(width: 580, height: 750)
         // Grouped forms otherwise run edge to edge in a tab view.
         .contentMargins(.horizontal, 20, for: .scrollContent)
         .onAppear(perform: refreshLoginNote)
@@ -203,15 +205,20 @@ struct SettingsView: View {
                     }
                 }
             }
-            Section("Updates") {
-                Toggle("Check for updates automatically", isOn: Binding(get: { model.updater.automatic },
-                                                                       set: { model.updater.automatic = $0 }))
+            Section {
                 HStack {
                     Text(model.updater.statusText).foregroundStyle(.secondary)
                     Spacer()
                     Button("Check Now") { model.checkForUpdates() }
                         .disabled(model.updater.status == .checking || model.updater.status == .downloading)
                 }
+            } header: {
+                Text("Updates")
+            } footer: {
+                Text("LANning Pad checks for a new version once a day and asks before installing it.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
             }
             Section {
                 ShortcutRecorder(title: "Show Pad", shortcut: $settings.shortcut)

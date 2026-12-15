@@ -4,7 +4,7 @@ import Observation
 /// Checks GitHub for a newer release and installs it over this copy of the app.
 @MainActor @Observable
 final class Updater {
-    static let releasesAPI = URL(string: "https://api.github.com/repos/chrstphr84/lanning-pad/releases/latest")!
+    static let releasesAPI = URL(string: "https://api.github.com/repos/chrstphr84/LANning-Pad/releases/latest")!
     /// The release file with the zipped app. Its name doesn't change between versions.
     static let appAsset = "LANning-Pad.zip"
 
@@ -17,18 +17,9 @@ final class Updater {
 
     var current: String { Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0" }
 
-    var automatic: Bool {
-        get { access(keyPath: \.automatic); return defaults.object(forKey: "checkForUpdates") as? Bool ?? true }
-        set { withMutation(keyPath: \.automatic) { defaults.set(newValue, forKey: "checkForUpdates") } }
-    }
-
     var statusText: String {
         switch status {
-        case .idle:
-            if let last = defaults.object(forKey: "lastUpdateCheck") as? Date {
-                return "Last checked \(last.formatted(.relative(presentation: .named)))."
-            }
-            return "Not checked yet."
+        case .idle: return "You have LANning Pad \(current)."
         case .checking: return "Checking…"
         case .upToDate: return "LANning Pad \(current) is the latest version."
         case .available(let v): return "Version \(v) is available."
@@ -39,7 +30,6 @@ final class Updater {
 
     /// At launch: at most once a day, and quiet unless there's an update.
     func checkInBackgroundIfDue() {
-        guard automatic else { return }
         if let last = defaults.object(forKey: "lastUpdateCheck") as? Date, Date().timeIntervalSince(last) < 86_400 { return }
         Task { await check(userInitiated: false) }
     }

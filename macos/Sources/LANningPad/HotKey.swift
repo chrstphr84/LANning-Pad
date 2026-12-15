@@ -325,6 +325,7 @@ struct ShortcutRecorder: View {
     @State private var peak: [ModifierKind: Side] = [:]
     @State private var fieldFrame: CGRect = .zero
     @State private var hint: String?
+    @State private var showSoundInfo = false
 
     private static let fieldSize = CGSize(width: 220, height: 30)
 
@@ -450,21 +451,10 @@ struct ShortcutRecorder: View {
             Label("This shortcut needs no extra permission.", systemImage: "checkmark.circle")
                 .foregroundStyle(.secondary)
         } else if monitor.canListen {
-            Label("Input Monitoring is allowed.", systemImage: "checkmark.circle.fill")
-                .foregroundStyle(.secondary)
-            if shortcut?.isModifierOnly == false {
-                if monitor.blocksKeys {
-                    Label("Other apps don't receive this shortcut's key presses, so they don't play an alert sound.", systemImage: "speaker.slash")
-                        .foregroundStyle(.secondary)
-                } else {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Label("The app in front may play an alert sound for each press.", systemImage: "speaker.wave.2")
-                            .foregroundStyle(.secondary)
-                            .fixedSize(horizontal: false, vertical: true)
-                        Button("Stop the Sound…") { monitor.requestAccessibility() }.controlSize(.small)
-                            .help("Asks for Accessibility, which lets LANning Pad keep this shortcut's key presses from other apps.")
-                    }
-                }
+            HStack(spacing: 6) {
+                Label("Input Monitoring is allowed.", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.secondary)
+                if shortcut?.isModifierOnly == false { soundInfo }
             }
         } else if monitor.askedForPermission {
             HStack(spacing: 8) {
@@ -478,6 +468,36 @@ struct ShortcutRecorder: View {
                     .foregroundStyle(.orange)
                 Button("Allow…") { monitor.requestPermission() }.controlSize(.small)
             }
+        }
+    }
+
+    /// Kept behind a button: as a line of its own it crowded the status row.
+    private var soundInfo: some View {
+        Button { showSoundInfo.toggle() } label: {
+            Image(systemName: monitor.blocksKeys ? "speaker.slash" : "info.circle")
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(.secondary)
+        .help("Alert sounds in other apps")
+        .accessibilityLabel("Alert sounds in other apps")
+        .popover(isPresented: $showSoundInfo, arrowEdge: .bottom) {
+            VStack(alignment: .leading, spacing: 10) {
+                if monitor.blocksKeys {
+                    Text("Other apps don't receive this shortcut's key presses, so they don't play an alert sound.")
+                } else {
+                    Text("The app in front may play an alert sound each time you press the shortcut.")
+                    Text("Stop the Sound asks for Accessibility, which lets LANning Pad keep the shortcut's key presses from other apps.")
+                        .foregroundStyle(.secondary)
+                    Button("Stop the Sound…") {
+                        showSoundInfo = false
+                        monitor.requestAccessibility()
+                    }
+                }
+            }
+            .font(.callout)
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(width: 280, alignment: .leading)
+            .padding(14)
         }
     }
 
