@@ -19,7 +19,13 @@ curl -fsSL https://raw.githubusercontent.com/chrstphr84/LANning-Pad/main/install
 
 After that, **Check for Updates…** in the app and `lanpad -update` keep it current.
 
-The status in the bottom corner shows **Saving…**, **Saved to host**, or **Unsaved**. If the host can't be reached, your text stays in the page and saves when the host is back. If two devices edit at once, the second one to save sees a banner and chooses **Keep my version** or **Load host copy**. Nothing is overwritten without that choice. **Copy text** copies the whole pad, which is handy on a phone.
+### "Possible Malware, Paste Blocked" in Terminal
+
+The first time you paste a command into Terminal on a Mac, macOS may stop it with **Possible Malware, Paste Blocked**. That includes the install command above, or a command copied from the pad on another machine. This is a macOS safeguard against scams that get people to paste harmful commands, and LANning Pad can't turn it off. If you trust the command, choose **Paste Anyway**. Once you've done that, Terminal doesn't ask again.
+
+<img src="docs/images/terminal-paste-warning.png" width="300" alt="macOS Terminal dialog: Possible Malware, Paste Blocked, with Paste Anyway and Don't Paste buttons">
+
+The status in the bottom corner shows **Saving…**, **Saved to host**, or **Unsaved**. If the host can't be reached, your text stays in the page and saves when the host is back. If two devices edit at once, the second one to save sees a banner and chooses **Keep my version** or **Load host copy**. Nothing is overwritten without that choice. **Copy text** copies the whole pad, which is handy on a phone. Web addresses in the pad are underlined: ⌘-click (Ctrl-click on Windows and Linux) opens one, and in the Mac app, right-click has **Open Link** and **Copy Link**.
 
 The full guide to the app and the command-line tool is in **[MANUAL.md](MANUAL.md)**. `lanpad --help` lists every option.
 

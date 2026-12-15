@@ -148,6 +148,7 @@ func newHandler(p *pad, fs *fileStore, br *browser, password string, tr *tracker
 	mux.HandleFunc("GET /{$}", serveAsset("web/index.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /pad.js", serveAsset("web/pad.js", "text/javascript; charset=utf-8"))
 	mux.HandleFunc("GET /files.js", serveAsset("web/files.js", "text/javascript; charset=utf-8"))
+	mux.HandleFunc("GET /links.js", serveAsset("web/links.js", "text/javascript; charset=utf-8"))
 	icon := serveAssetCached("web/favicon.png", "image/png", "max-age=86400")
 	mux.HandleFunc("GET /favicon.png", icon)
 	mux.HandleFunc("GET /favicon.ico", icon) // browsers ask for this even without a <link>

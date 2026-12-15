@@ -9,7 +9,7 @@ PREFIX  ?= /usr/local
 test:
 	go vet ./...
 	go test ./...
-	node --test test/pad.test.js test/files.test.js
+	node --test test/pad.test.js test/files.test.js test/links.test.js
 	swift test --package-path macos
 
 # Binary for this machine.

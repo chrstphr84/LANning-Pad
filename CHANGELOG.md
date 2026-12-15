@@ -4,6 +4,15 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.17.0] - 2026-12-15
+
+### Added
+- **Links in the pad**: `http://`, `https://` and `www.` addresses are underlined. ⌘-click opens one (Ctrl-click on Windows and Linux); a plain click still edits the text. The pad itself is still a plain text box, so typing, syncing and undo work as before.
+- In the Mac app, links open in the browser chosen in Settings, and right-clicking a link adds **Open Link** and **Copy Link**.
+
+### Changed
+- The README explains macOS Terminal's "Possible Malware, Paste Blocked" prompt on a first paste, with a screenshot.
+
 ## [0.16.0] - 2026-12-14
 
 ### Added
@@ -202,7 +211,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.16.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.17.0...HEAD
+[0.17.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.14.0...v0.15.0
 [0.14.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.13.0...v0.14.0

@@ -20,9 +20,19 @@
   * { box-sizing: border-box }
   html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg) }
   body { display: flex; flex-direction: column; font: 13px -apple-system, system-ui, sans-serif }
+  #padwrap { position: relative; flex: 1; min-height: 0; display: flex }
   textarea {
-    flex: 1; min-height: 0; width: 100%; resize: none; border: 0; outline: 0; padding: 12px;
-    background: var(--bg); color: var(--fg); font: 13px/1.45 ui-monospace, Menlo, monospace;
+    position: relative; flex: 1; min-height: 0; width: 100%; resize: none; border: 0; outline: 0; padding: 12px;
+    background: transparent; color: var(--fg); font: 13px/1.45 ui-monospace, Menlo, monospace;
+  }
+  /* Behind the textarea: the same text, invisible, with URLs underlined. */
+  #links {
+    position: absolute; overflow: hidden; pointer-events: none; color: transparent;
+    white-space: pre-wrap; overflow-wrap: break-word; box-sizing: border-box;
+  }
+  .lp-link {
+    text-decoration: underline 1px #0a84ff; text-underline-offset: 2px;
+    background: color-mix(in srgb, #0a84ff 12%, transparent); border-radius: 2px;
   }
   #bar {
     display: flex; gap: 8px; align-items: center; padding: 5px 8px;
@@ -74,8 +84,11 @@
   <button id="keep">Keep my version</button>
   <button id="load">Load host copy</button>
 </div>
+<div id="padwrap">
+<div id="links" aria-hidden="true"></div>
 <textarea id="t" aria-label="Shared text" spellcheck="false" autocapitalize="off" autocomplete="off"
   readonly placeholder="Connecting to host…"></textarea>
+</div>
 <section id="files" aria-label="Shared files" hidden>
   <div id="fileshead"><h2>Shared files</h2><span id="filetools"></span></div>
   <ul id="uploads"></ul>
@@ -93,10 +106,21 @@
 
 <script src="/pad.js"></script>
 <script src="/files.js"></script>
+<script src="/links.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const t = $('t'), statusEl = $('status');
 let flash = null;
+
+// In the Mac app, the app opens links in the chosen browser and adds them to the right-click menu.
+const app = window.webkit?.messageHandlers?.lpLink;
+const links = createLinkLayer({
+  textarea: t,
+  layer: $('links'),
+  isMac: /Mac|iPhone|iPad/.test(navigator.platform),
+  open: url => window.open(url, '_blank', 'noopener,noreferrer'),
+  onHover: url => app?.postMessage(url),
+});
 
 const sync = createSync({
   // location.origin never contains user:pass, which fetch() rejects on pages opened via http://:pw@host.
@@ -107,6 +131,7 @@ const sync = createSync({
     const s = t.selectionStart, e = t.selectionEnd;
     t.value = text;
     if (document.activeElement === t) t.setSelectionRange(s, e);
+    links.refresh();
   },
   onLoaded: () => {
     t.readOnly = false;

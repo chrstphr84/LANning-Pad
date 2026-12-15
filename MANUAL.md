@@ -25,6 +25,7 @@ Open the host's address (for example `http://192.168.1.10:8001`) in any browser.
 - The status in the bottom corner says **Saving…**, **Saved to host** or **Unsaved**. If the host can't be reached, your text stays in the page and saves when the host is back.
 - If two devices edit at once, the second to save sees a banner and chooses **Keep my version** or **Load host copy**. Nothing is overwritten without that choice.
 - **Copy text** copies the whole pad, which is handy on a phone.
+- **Links**: web addresses typed or pasted in the pad (starting with `http://`, `https://` or `www.`) are underlined. ⌘-click one on a Mac, or Ctrl-click on Windows and Linux, to open it in a new tab. A plain click still puts the cursor in the link so you can edit it. In the Mac app, links open in the browser chosen in **Settings › General**, and right-clicking a link adds **Open Link** and **Copy Link** to the menu. Phones and tablets show the underline but can't open links from the pad.
 
 ### History
 

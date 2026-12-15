@@ -6,17 +6,21 @@ import WebKit
 @MainActor
 final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, WKDownloadDelegate, NSWindowDelegate {
     private let window: NSWindow
-    private let web: WKWebView
+    private let web: PadWebView
+    private let linkHandler = HoveredLinkHandler()
     private let passwordProvider: () -> String
     private var loadedPort: Int?
     private var downloadURLs: [ObjectIdentifier: URL] = [:]
     private let blurView = NSVisualEffectView()
 
-    init(toolbar: NSView, passwordProvider: @escaping () -> String) {
+    init(toolbar: NSView, passwordProvider: @escaping () -> String, openLink: @escaping (URL) -> Void) {
         self.passwordProvider = passwordProvider
         let config = WKWebViewConfiguration()
         config.websiteDataStore = .nonPersistent()
-        web = WKWebView(frame: .zero, configuration: config)
+        config.userContentController.add(linkHandler, name: "lpLink")
+        web = PadWebView(frame: .zero, configuration: config)
+        web.openLink = openLink
+        linkHandler.webView = web
         window = EditingWindow(
             contentRect: NSRect(x: 0, y: 0, width: 560, height: 420),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -115,6 +119,7 @@ final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, W
 
     /// Point the window at the server (or explain why it can't) without bringing it forward.
     func update(port: Int?, message: String?) {
+        web.hoveredLink = nil
         if let port {
             guard port != loadedPort else { return }
             loadedPort = port
@@ -166,6 +171,13 @@ final class PadWindowController: NSObject, WKNavigationDelegate, WKUIDelegate, W
         panel.canChooseDirectories = false
         panel.prompt = "Share"
         panel.beginSheetModal(for: window) { completionHandler($0 == .OK ? panel.urls : nil) }
+    }
+
+    // ⌘-click on a link in the pad calls window.open: send it to the chosen browser, not a new web view.
+    func webView(_ webView: WKWebView, createWebViewWith configuration: WKWebViewConfiguration,
+                 for action: WKNavigationAction, windowFeatures: WKWindowFeatures) -> WKWebView? {
+        if let s = action.request.url?.absoluteString, let url = PadWebView.webLink(s) { web.openLink(url) }
+        return nil
     }
 
     // Shared files are served as attachments; save them instead of navigating away from the pad.

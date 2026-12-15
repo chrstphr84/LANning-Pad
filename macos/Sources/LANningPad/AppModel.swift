@@ -258,7 +258,8 @@ final class AppModel {
     private var padController: PadWindowController {
         if let pad { return pad }
         let bar = NSHostingView(rootView: PadToolbar(model: self))
-        let p = PadWindowController(toolbar: bar, passwordProvider: { [weak self] in self?.settings.effectivePassword ?? "" })
+        let p = PadWindowController(toolbar: bar, passwordProvider: { [weak self] in self?.settings.effectivePassword ?? "" },
+                                    openLink: { [weak self] url in Browsers.open(url, with: self?.settings.browser ?? "") })
         p.setFloating(settings.floatingPad)
         p.apply(settings.padAppearance)
         pad = p
