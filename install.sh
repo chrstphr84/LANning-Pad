@@ -4,10 +4,11 @@
 #   Linux: the lanpad command.
 #
 #   curl -fsSL https://raw.githubusercontent.com/chrstphr84/LANning-Pad/main/install.sh | sh
-#   curl -fsSL …/install.sh | sh -s -- --cli-only     (or --app-only)
+#   curl -fsSL .../install.sh | sh -s -- --cli-only     (or --app-only)
 #
 # LANPAD_BIN_DIR installs the command somewhere other than /usr/local/bin;
 # LANPAD_APP_DIR, the app somewhere other than /Applications.
+# Plain ASCII only: without a UTF-8 locale, sh can read a non-ASCII byte after $VAR as part of its name.
 set -eu
 
 REPO="chrstphr84/LANning-Pad"
@@ -67,34 +68,34 @@ verify() {
 }
 
 if [ "$want_app" = 1 ]; then
-	say "Downloading $APP_NAME…"
+	say "Downloading ${APP_NAME}..."
 	fetch LANning-Pad.zip
 	verify LANning-Pad.zip
 fi
 if [ "$want_cli" = 1 ]; then
-	say "Downloading lanpad…"
+	say "Downloading lanpad..."
 	fetch "$cli_asset"
 	verify "$cli_asset"
 fi
 
 if [ "$want_app" = 1 ]; then
 	ditto -x -k "$tmp/LANning-Pad.zip" "$tmp/app"
-	[ -d "$tmp/app/$APP_NAME.app" ] || fail "the download didn't contain $APP_NAME.app."
+	[ -d "$tmp/app/${APP_NAME}.app" ] || fail "the download didn't contain ${APP_NAME}.app."
 	dest="${LANPAD_APP_DIR:-/Applications}"
 	[ -w "$dest" ] || { dest="$HOME/Applications"; mkdir -p "$dest"; }
 	# Only a copy running from the folder being replaced is quit.
-	exe="$dest/$APP_NAME.app/Contents/MacOS/LANningPad"
+	exe="$dest/${APP_NAME}.app/Contents/MacOS/LANningPad"
 	if pgrep -fxq "$exe"; then
 		was_running=1
-		say "Quitting $APP_NAME…"
-		osascript -e "quit app \"$dest/$APP_NAME.app\"" >/dev/null 2>&1 || true
+		say "Quitting ${APP_NAME}..."
+		osascript -e "quit app \"$dest/${APP_NAME}.app\"" >/dev/null 2>&1 || true
 		i=0; while pgrep -fxq "$exe" && [ $i -lt 20 ]; do sleep 0.5; i=$((i + 1)); done
-		if pgrep -fxq "$exe"; then fail "quit $APP_NAME, then run this again."; fi
+		if pgrep -fxq "$exe"; then fail "quit ${APP_NAME}, then run this again."; fi
 	fi
-	rm -rf "$dest/$APP_NAME.app"
-	ditto "$tmp/app/$APP_NAME.app" "$dest/$APP_NAME.app"
-	say "Installed $dest/$APP_NAME.app"
-	if [ "$was_running" = 1 ]; then open "$dest/$APP_NAME.app"; fi
+	rm -rf "$dest/${APP_NAME}.app"
+	ditto "$tmp/app/${APP_NAME}.app" "$dest/${APP_NAME}.app"
+	say "Installed $dest/${APP_NAME}.app"
+	if [ "$was_running" = 1 ]; then open "$dest/${APP_NAME}.app"; fi
 fi
 
 if [ "$want_cli" = 1 ]; then
@@ -110,6 +111,6 @@ fi
 
 if [ "$want_app" = 1 ] && [ "$was_running" = 0 ]; then
 	say ""
-	say "Open $APP_NAME from Applications. The first time sharing starts, macOS asks"
+	say "Open ${APP_NAME} from Applications. The first time sharing starts, macOS asks"
 	say "whether lanpad may accept incoming connections: click Allow."
 fi
