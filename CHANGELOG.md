@@ -4,6 +4,12 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.19.0] - 2026-12-18
+
+### Added
+- **Optional limit on password guesses.** With `-max-password-tries N`, or **Settings › Sharing › Access › Lock out a device after**, a device that enters N different wrong passwords is refused, even with the right password, until it's unlocked on the host. The app asks right away whether to let it try again and lists locked devices under **Locked Out** in the menu. `lanpad` prints a line and takes `unlock`, `unlock <address>`, `unlock all` and `locked` typed in its window. Off by default.
+  - Repeating the same wrong password counts once, so open tabs still using an old password don't lock their device. A correct password resets the count, this computer is never locked out, and stopping sharing unlocks everyone.
+
 ## [0.18.0] - 2026-12-18
 
 ### Security
@@ -227,7 +233,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.18.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.19.0...HEAD
+[0.19.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.15.0...v0.16.0

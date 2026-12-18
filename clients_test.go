@@ -118,7 +118,7 @@ func TestTrackerOnlySeesAuthorizedRequests(t *testing.T) {
 	tr, _ := testTracker(&now)
 	tr.lookup = func(string) (string, string) { return "", "" }
 	p, _ := newPad(t.TempDir() + "/pad.txt")
-	h := newHandler(p, nil, nil, "secret", tr)
+	h := newHandler(p, nil, nil, "secret", tr, nil)
 	r := httptest.NewRequest("GET", "/text", nil)
 	r.RemoteAddr = "192.168.1.66:5000"
 	rec := httptest.NewRecorder()

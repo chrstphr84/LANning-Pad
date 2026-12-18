@@ -11,6 +11,8 @@ final class AppSettings {
     var localOnly: Bool { didSet { d.set(localOnly, forKey: "localOnly") } }
     var filePath: String { didSet { d.set(filePath, forKey: "filePath") } }
     var requirePassword: Bool { didSet { d.set(requirePassword, forKey: "requirePassword") } }
+    /// Different wrong passwords before a device is locked out (lanpad -max-password-tries; 0 = no limit).
+    var maxPasswordTries: Int { didSet { d.set(maxPasswordTries, forKey: "maxPasswordTries") } }
     var startSharingAtLaunch: Bool { didSet { d.set(startSharingAtLaunch, forKey: "startSharingAtLaunch") } }
     var showPadAtLaunch: Bool { didSet { d.set(showPadAtLaunch, forKey: "showPadAtLaunch") } }
     var browseEnabled: Bool { didSet { d.set(browseEnabled, forKey: "browseEnabled") } }
@@ -85,6 +87,7 @@ final class AppSettings {
             "localOnly": false,
             "filePath": "~/.lanpad.txt",
             "requirePassword": false,
+            "maxPasswordTries": 0,
             "startSharingAtLaunch": true,
             "showPadAtLaunch": true,
             "browseEnabled": false,
@@ -111,6 +114,7 @@ final class AppSettings {
         localOnly = d.bool(forKey: "localOnly")
         filePath = d.string(forKey: "filePath") ?? "~/.lanpad.txt"
         requirePassword = d.bool(forKey: "requirePassword")
+        maxPasswordTries = d.integer(forKey: "maxPasswordTries")
         startSharingAtLaunch = d.bool(forKey: "startSharingAtLaunch")
         showPadAtLaunch = d.bool(forKey: "showPadAtLaunch")
         browseEnabled = d.bool(forKey: "browseEnabled")

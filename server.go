@@ -143,7 +143,7 @@ func serveAssetCached(name, ctype, cache string) http.HandlerFunc {
 	}
 }
 
-func newHandler(p *pad, fs *fileStore, br *browser, password string, tr *tracker) http.Handler {
+func newHandler(p *pad, fs *fileStore, br *browser, password string, tr *tracker, lk *lockout) http.Handler {
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", serveAsset("web/index.html", "text/html; charset=utf-8"))
 	mux.HandleFunc("GET /pad.js", serveAsset("web/pad.js", "text/javascript; charset=utf-8"))
@@ -179,22 +179,47 @@ func newHandler(p *pad, fs *fileStore, br *browser, password string, tr *tracker
 	if password == "" {
 		return h
 	}
-	return requirePassword(password, h)
+	return requirePassword(password, lk, h)
 }
 
 // requirePassword wraps h in HTTP Basic Auth. The username is ignored.
 // Browsers resend the credentials automatically for the page's own fetch() calls.
-func requirePassword(password string, h http.Handler) http.Handler {
+// With lk set, an address that guesses wrong too often is refused until unlocked on the host.
+func requirePassword(password string, lk *lockout, h http.Handler) http.Handler {
 	// Comparing fixed-length hashes keeps the comparison constant-time regardless of input length.
 	want := sha256.Sum256([]byte(password))
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_, got, ok := r.BasicAuth()
-		gotSum := sha256.Sum256([]byte(got))
-		if !ok || subtle.ConstantTimeCompare(gotSum[:], want[:]) != 1 {
-			w.Header().Set("WWW-Authenticate", `Basic realm="LANning Pad", charset="UTF-8"`)
-			http.Error(w, "password required", http.StatusUnauthorized)
+		ip, ipOK := remoteIP(r.RemoteAddr)
+		if ipOK && lk.isLocked(ip) {
+			lockedOut(w)
 			return
 		}
-		h.ServeHTTP(w, r)
+		_, got, ok := r.BasicAuth()
+		gotSum := sha256.Sum256([]byte(got))
+		if ok && subtle.ConstantTimeCompare(gotSum[:], want[:]) == 1 {
+			if ipOK {
+				lk.succeeded(ip)
+			}
+			h.ServeHTTP(w, r)
+			return
+		}
+		// A request with no password is the browser asking for one, not a guess.
+		if ok && ipOK && lk.failed(ip, got) {
+			lockedOut(w)
+			return
+		}
+		w.Header().Set("WWW-Authenticate", `Basic realm="LANning Pad", charset="UTF-8"`)
+		http.Error(w, "password required", http.StatusUnauthorized)
 	})
+}
+
+func lockedOut(w http.ResponseWriter) {
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
+	w.Header().Set("Cache-Control", "no-store")
+	w.WriteHeader(http.StatusForbidden)
+	w.Write([]byte(`<!doctype html><meta name="viewport" content="width=device-width"><title>Locked out</title>` +
+		`<body style="font:16px -apple-system,system-ui,sans-serif;max-width:32em;margin:3em auto;padding:0 1em">` +
+		`<h1 style="font-size:1.3em">Too many wrong passwords</h1>` +
+		`<p>This device can't open LANning Pad until it's allowed to try again on the computer sharing the pad: ` +
+		`in the app, choose <b>Locked Out</b> in the menu; with <code>lanpad</code>, type <code>unlock</code> in its window.</p>`))
 }

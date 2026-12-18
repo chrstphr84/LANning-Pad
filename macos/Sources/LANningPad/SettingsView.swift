@@ -12,6 +12,7 @@ struct SettingsView: View {
     @State private var filePath: String
     @State private var requirePassword: Bool
     @State private var password: String
+    @State private var maxPasswordTries: Int
     @State private var browseEnabled: Bool
     @State private var browseFolder: String
     @State private var browseHidden: Bool
@@ -31,6 +32,7 @@ struct SettingsView: View {
         _filePath = State(initialValue: settings.filePath)
         _requirePassword = State(initialValue: settings.requirePassword)
         _password = State(initialValue: settings.password)
+        _maxPasswordTries = State(initialValue: settings.maxPasswordTries)
         _browseEnabled = State(initialValue: settings.browseEnabled)
         _browseFolder = State(initialValue: settings.browseFolder)
         _browseHidden = State(initialValue: settings.browseHidden)
@@ -43,6 +45,7 @@ struct SettingsView: View {
 
     private static let idleChoices = [0, 5, 15, 30, 60, 120]
     private static let durationChoices = [0, 30, 60, 120, 240, 480]
+    private static let triesChoices = [0, 3, 5, 10, 20]
     private static let historyChoices = [100, 500, 1000, 5000, 10000]
     private var historyValue: Int { historyOn ? historyLines : 0 }
 
@@ -50,6 +53,7 @@ struct SettingsView: View {
     private var dirty: Bool {
         port != settings.port || localOnly != settings.localOnly || filePath != settings.filePath
             || requirePassword != settings.requirePassword || (requirePassword && password != savedPassword)
+            || maxPasswordTries != settings.maxPasswordTries
             || browseEnabled != settings.browseEnabled || browseFolder != settings.browseFolder
             || browseHidden != settings.browseHidden
             || AppSettings.hostEntries(allowedHosts) != settings.allowedHostList
@@ -104,10 +108,14 @@ struct SettingsView: View {
                 Toggle("Require a password", isOn: $requirePassword)
                 SecureField("Password", text: $password)
                     .disabled(!requirePassword)
+                Picker("Lock out a device after", selection: $maxPasswordTries) {
+                    ForEach(Self.triesChoices, id: \.self) { Text($0 == 0 ? "No limit" : "\($0) wrong passwords").tag($0) }
+                }
+                .disabled(!requirePassword)
             } header: {
                 Text("Access")
             } footer: {
-                Text("The pad uses plain HTTP: the password and text travel unencrypted. Share only on networks you trust.")
+                Text("The pad uses plain HTTP: the password and text travel unencrypted. Share only on networks you trust.\n\nWith a limit, a device that enters that many different wrong passwords is locked out, even with the right password, until you let it try again: LANning Pad asks when it happens, and Locked Out in the menu lists locked devices. Retyping the same wrong password counts once, and a correct password starts the count over. This Mac is never locked out, and stopping sharing unlocks everyone. From the command line: lanpad -max-password-tries 5.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .multilineTextAlignment(.leading)
@@ -256,6 +264,7 @@ struct SettingsView: View {
         settings.filePath = filePath
         settings.requirePassword = requirePassword
         if requirePassword { settings.password = password }
+        settings.maxPasswordTries = maxPasswordTries
         settings.browseEnabled = browseEnabled
         settings.browseFolder = browseFolder
         settings.browseHidden = browseHidden

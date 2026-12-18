@@ -23,6 +23,10 @@ final class ServerController {
     private(set) var browsing: String?
     /// Devices that have used the pad since sharing started (from the server's events).
     private(set) var devices: [ConnectedDevice] = []
+    /// Addresses refused after too many wrong passwords, until unlocked.
+    private(set) var lockedOut: [String] = []
+    /// A device was just locked out.
+    @ObservationIgnored var onLockout: ((String) -> Void)?
     /// Why sharing stopped on its own, e.g. after the inactivity limit; cleared on start.
     private(set) var stopNote: String?
     @ObservationIgnored var onDeviceConnected: (() -> Void)?
@@ -66,6 +70,9 @@ final class ServerController {
         p.arguments! += ["-history", settings.historyPath, "-history-lines", String(max(settings.historyLines, 0))]
         if settings.idleTimeoutMinutes > 0 { p.arguments! += ["-idle-timeout", "\(settings.idleTimeoutMinutes)m"] }
         if settings.maxDurationMinutes > 0 { p.arguments! += ["-max-duration", "\(settings.maxDurationMinutes)m"] }
+        if settings.requirePassword && settings.maxPasswordTries > 0 {
+            p.arguments! += ["-max-password-tries", String(settings.maxPasswordTries)]
+        }
         if !settings.allowedHostList.isEmpty { p.arguments! += ["-allow-host", settings.allowedHostList.joined(separator: ",")] }
         if let folder = settings.activeBrowseFolder {
             p.arguments! += ["-browse", folder]
@@ -97,6 +104,7 @@ final class ServerController {
         portConflict = nil
         browsing = nil
         devices = []
+        lockedOut = []
         stopNote = nil
         expectedExit = false
         buffer = Data()
@@ -120,6 +128,12 @@ final class ServerController {
         }
         readyTimeout = timeout
         DispatchQueue.main.asyncAfter(deadline: .now() + 5, execute: timeout)
+    }
+
+    /// Lets a locked-out address ("all" for every one) try the password again.
+    func unlock(_ ip: String) {
+        guard let data = try? JSONSerialization.data(withJSONObject: ["cmd": "unlock", "ip": ip]) else { return }
+        stdinPipe?.fileHandleForWriting.write(data + Data([0x0A]))
     }
 
     func stop() {
@@ -165,6 +179,10 @@ final class ServerController {
                 let bind = obj["bind"] as? String ?? ""
                 browsing = (obj["browse"] as? String).flatMap { $0.isEmpty ? nil : $0 }
                 state = .running(port: port, localOnly: bind.hasPrefix("127."), password: obj["password"] as? Bool ?? false)
+            } else if event == "locked", let list = obj["locked"] as? [String] {
+                let new = list.filter { !lockedOut.contains($0) }
+                lockedOut = list
+                new.forEach { onLockout?($0) }
             } else if event == "synced" {
                 onSynced?()
             } else if event == "clients", let list = obj["clients"] as? [[String: Any]] {

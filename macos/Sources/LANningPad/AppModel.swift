@@ -16,6 +16,7 @@ final class AppModel {
     @ObservationIgnored private var aboutPanel: AboutPanel?
     @ObservationIgnored private var blinkTimer: Timer?
     @ObservationIgnored private var syncingTimer: Timer?
+    @ObservationIgnored private var showingLockout = false
     /// True for a moment after the pad changes, for the menu bar icon.
     private(set) var syncing = false
     /// True while the menu bar icon shows its "off" frame during a blink.
@@ -26,6 +27,7 @@ final class AppModel {
         server.onStateChange = { [weak self] in self?.serverStateChanged() }
         server.onDeviceConnected = { [weak self] in self?.blink() }
         server.onSynced = { [weak self] in self?.showSyncing() }
+        server.onLockout = { [weak self] ip in self?.lockoutAlert(ip) }
         EditingWindow.onSettings = { [weak self] in self?.showSettings() }
         ShortcutMonitor.shared.action = { [weak self] in self?.showPad() }
     }
@@ -136,6 +138,26 @@ final class AppModel {
     }
 
     /// Find whatever holds the port, confirm with the user, stop it, then start sharing.
+    /// Asks whether a just-locked device may try again. Run from the run loop rather than
+    /// the server's event queue, so later server events aren't held up while it's open.
+    private func lockoutAlert(_ ip: String) {
+        guard !showingLockout else { return }
+        showingLockout = true
+        RunLoop.main.perform(inModes: [.common]) { [weak self] in
+            MainActor.assumeIsolated {
+                guard let self else { return }
+                defer { self.showingLockout = false }
+                NSApp.activate()
+                let a = NSAlert()
+                a.messageText = "\(ip) was locked out"
+                a.informativeText = "It entered \(self.settings.maxPasswordTries) different wrong passwords, so it can't open the pad, even with the right password, until you let it try again. If you don't recognize it, keep it locked. You can unlock it later from Locked Out in the menu."
+                a.addButton(withTitle: "Keep Locked")
+                a.addButton(withTitle: "Let It Try Again")
+                if a.runModal() == .alertSecondButtonReturn { self.server.unlock(ip) }
+            }
+        }
+    }
+
     func stopOtherServer() {
         guard let port = server.portConflict else { return }
         let owners = PortOwner.find(port: port).filter { $0.pid != server.childPID }

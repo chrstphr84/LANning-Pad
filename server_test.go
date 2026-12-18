@@ -28,7 +28,7 @@ func newTestServer(t *testing.T, initial, password string) (*httptest.Server, st
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(newHandler(p, fs, nil, password, nil))
+	srv := httptest.NewServer(newHandler(p, fs, nil, password, nil, nil))
 	t.Cleanup(srv.Close)
 	return srv, store
 }

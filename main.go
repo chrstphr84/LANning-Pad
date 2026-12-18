@@ -2,6 +2,7 @@
 package main
 
 import (
+	"bufio"
 	"context"
 	_ "embed"
 	"encoding/json"
@@ -70,6 +71,7 @@ Examples:
   lanpad                                  share on port 8001 to the whole network
   lanpad -password mysecret -open         require a password; open the pad here too
   lanpad -bind 127.0.0.1                  only this machine can connect
+  lanpad -max-password-tries 5            lock out a device after 5 wrong passwords
   lanpad -allow-host mymac.tail1234.ts.net
                                           also answer to a Tailscale (or other) name
   lanpad -browse ~/Builds                 also list ~/Builds read-only at /browse/
@@ -109,6 +111,9 @@ func main() {
 	idleTimeout := flag.Duration("idle-timeout", 0,
 		"stop sharing after this long with nothing edited, shared, downloaded or browsed, e.g. 30m (0 = never)")
 	maxDuration := flag.Duration("max-duration", 0, "stop sharing this long after starting, e.g. 4h (0 = never)")
+	maxTries := flag.Int("max-password-tries", 0,
+		"with a password, lock out a device after this many different wrong passwords until it's\n"+
+			"unlocked here by typing unlock (0 = no limit). Restarting also unlocks every device")
 	var allowHosts hostFlag
 	flag.Var(&allowHosts, "allow-host",
 		"also answer to this name, e.g. a Tailscale name (mymac.tail1234.ts.net or *.ts.net); repeat or\n"+
@@ -214,8 +219,12 @@ func main() {
 	}
 	actualPort := ln.Addr().(*net.TCPAddr).Port
 
+	var lk *lockout
+	if *password != "" && *maxTries > 0 {
+		lk = newLockout(*maxTries)
+	}
 	tr := newTracker()
-	srv := &http.Server{Handler: guard(hosts, newHandler(p, fs, br, *password, tr)), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: guard(hosts, newHandler(p, fs, br, *password, tr, lk)), ReadHeaderTimeout: 10 * time.Second}
 	started := time.Now()
 	stop := func(reason string) {
 		if *supervised {
@@ -272,15 +281,26 @@ func main() {
 			}
 		}()
 
+		if lk != nil {
+			lk.onLock = func(string) { emit(map[string]any{"event": "locked", "locked": lk.list()}) }
+		}
 		emit(map[string]any{
 			"event": "ready", "version": version, "port": actualPort, "bind": *bind,
 			"file": *file, "filesDir": *filesDir, "browse": *browseDir, "password": *password != "",
 			"idleTimeout": idleTimeout.Seconds(), "maxDuration": maxDuration.Seconds(),
-			"history": historyPath(hist), "historyLines": *historyLines,
+			"history": historyPath(hist), "historyLines": *historyLines, "maxPasswordTries": maxTriesIf(lk),
 		})
-		// The companion holds our stdin open; EOF means it quit or crashed, so don't outlive it.
+		// The companion holds our stdin open and sends commands on it, one JSON object per line.
+		// EOF means it quit or crashed, so don't outlive it.
 		go func() {
-			io.Copy(io.Discard, os.Stdin)
+			sc := bufio.NewScanner(os.Stdin)
+			for sc.Scan() {
+				var cmd struct{ Cmd, IP string }
+				if json.Unmarshal(sc.Bytes(), &cmd) == nil && cmd.Cmd == "unlock" && lk != nil {
+					lk.unlock(cmd.IP)
+					emit(map[string]any{"event": "locked", "locked": lk.list()})
+				}
+			}
 			exit(0)
 		}()
 		log.Fatal(srv.Serve(ln))
@@ -301,6 +321,14 @@ func main() {
 		fmt.Println("Password required (any username).")
 	} else {
 		fmt.Println("No password set: anyone on the network can read and edit the pad.")
+	}
+	if lk != nil {
+		fmt.Printf("A device is locked out after %d different wrong passwords; type unlock here to let it try again.\n", *maxTries)
+		lk.onLock = func(ip string) {
+			fmt.Printf("%s Locked out %s after %d wrong passwords. Type unlock %s and press Return to let it try again.\n",
+				time.Now().Format("15:04:05"), ip, *maxTries, ip)
+		}
+		go unlockPrompt(lk, os.Stdin)
 	}
 	if hist != nil {
 		fmt.Printf("Earlier versions of the pad are kept in %s (last %d lines).\n", hist.path, hist.maxLines)
@@ -387,4 +415,53 @@ func historyPath(h *history) string {
 		return ""
 	}
 	return h.path
+}
+
+func maxTriesIf(l *lockout) int {
+	if l == nil {
+		return 0
+	}
+	return l.max
+}
+
+// unlockPrompt reads commands typed in the terminal: "unlock" (the only locked
+// device, or list them), "unlock <ip>", "unlock all", or "locked".
+func unlockPrompt(l *lockout, in io.Reader) {
+	sc := bufio.NewScanner(in)
+	for sc.Scan() {
+		f := strings.Fields(sc.Text())
+		if len(f) == 0 {
+			continue
+		}
+		switch strings.ToLower(f[0]) {
+		case "unlock":
+			which := ""
+			if len(f) > 1 {
+				which = f[1]
+			} else if list := l.list(); len(list) == 1 {
+				which = list[0]
+			}
+			if which == "" {
+				fmt.Println(lockedLine(l) + " Type unlock <address>, or unlock all.")
+				continue
+			}
+			if done := l.unlock(which); len(done) > 0 {
+				fmt.Printf("Unlocked %s: it can try the password again.\n", strings.Join(done, ", "))
+			} else {
+				fmt.Printf("%s isn't locked out.\n", which)
+			}
+		case "locked":
+			fmt.Println(lockedLine(l))
+		default:
+			fmt.Println("Commands: unlock, unlock <address>, unlock all, locked.")
+		}
+	}
+}
+
+func lockedLine(l *lockout) string {
+	list := l.list()
+	if len(list) == 0 {
+		return "No devices are locked out."
+	}
+	return "Locked out: " + strings.Join(list, ", ") + "."
 }

@@ -60,6 +60,18 @@ struct MenuContent: View {
         if model.settings.showDevices && model.server.isRunning {
             DevicesMenu(model: model)
         }
+        if !model.server.lockedOut.isEmpty {
+            Menu("Locked Out (\(model.server.lockedOut.count))") {
+                Text("Too many wrong passwords. Unlock to let a device try again.")
+                ForEach(model.server.lockedOut, id: \.self) { ip in
+                    Button("Unlock \(ip)") { model.server.unlock(ip) }
+                }
+                if model.server.lockedOut.count > 1 {
+                    Divider()
+                    Button("Unlock All") { model.server.unlock("all") }
+                }
+            }
+        }
         Divider()
         Button("Show Pad" + (model.settings.shortcut.map { "  \($0.summary)" } ?? "")) { model.showPad() }
         Button("Open in Browser") { model.openInBrowser() }

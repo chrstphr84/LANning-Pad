@@ -14,6 +14,7 @@ struct HelpView: View {
             }
             Section("Keeping It Private") {
                 topic("Password", "Turn on Require a password so only people who know it can open the pad. The pad uses plain HTTP, so share only on networks you trust.")
+                topic("Wrong passwords", "Settings › Sharing can lock out a device after a number of different wrong passwords. LANning Pad asks whether to let it try again, and Locked Out in the menu unlocks it later.")
                 topic("Other names", "Websites can't read or change the pad. It answers only to IP addresses, localhost and this Mac's name. To open it by another name, such as a Tailscale name, add it in Settings › Sharing › Other Names for This Mac.")
                 topic("This Mac only", "Limits the pad to this Mac, for example while traveling.")
                 topic("Stop automatically", "Settings › Sharing can stop sharing after a period with no activity, or after a set time.")

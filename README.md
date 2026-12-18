@@ -102,6 +102,8 @@ The app stores the password in `~/Library/Application Support/LANning Pad/passwo
 
 Without a password, anyone on the network can read and edit the pad. With `-password` (or the `LANPAD_PASSWORD` environment variable), browsers show a sign-in prompt. Leave the username blank or type anything, and enter the password. The browser remembers it until it quits.
 
+To stop guessing, add `-max-password-tries 5` (or set **Lock out a device after** in the app's Settings). A device that enters 5 different wrong passwords is locked out until you type `unlock` in the `lanpad` window, or choose **Locked Out › Unlock** in the app's menu.
+
 Prefer the environment variable: a `-password` flag is visible to other users of the same machine through `ps`.
 
 Other websites can't read or change the pad through your browser, with or without a password. The pad only answers to IP addresses, `localhost` and the computer's own name. To open it by another name, such as a Tailscale name, add the name with `-allow-host mymac.tail1234.ts.net`, or in the app under **Settings › Sharing › Other Names for This Mac**.

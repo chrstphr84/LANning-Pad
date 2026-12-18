@@ -66,6 +66,11 @@ Turn it on in the app under **Settings › Sharing › Browse Folder**, or with 
 The pad uses plain HTTP: text, files and the password travel unencrypted. Use it on networks you trust, such as your home or lab network, not shared or public Wi-Fi.
 
 - **Password.** With a password, browsers show a sign-in prompt. Leave the username blank and enter the password. Links and QR codes never include it.
+- **Limit password guesses (optional).** With `-max-password-tries 5`, or **Lock out a device after** in **Settings › Sharing › Access**, a device that enters 5 different wrong passwords is locked out. It sees "Too many wrong passwords" and can't open the pad, even with the right password, until you let it try again:
+  - In the app, an alert asks when it happens. **Locked Out** in the menu lists locked devices, with **Unlock** for each.
+  - With `lanpad`, type `unlock` and press Return in its window (`unlock 192.168.1.20` or `unlock all` when several are locked; `locked` lists them).
+
+  Retyping the same wrong password counts once, so a tab left open after you change the password doesn't lock its device. A correct password starts the count over. This computer itself is never locked out, and stopping sharing unlocks everyone.
 - **This machine only.** Limits the pad to the host itself (`-bind 127.0.0.1`, or **This Mac only** in the app).
 - **Stop automatically.** Sharing can stop after a period with no activity, or after a fixed time. Activity means editing, sharing or downloading a file, or browsing. An open pad that nobody touches doesn't count. Stopping disconnects every device.
 - **Other websites can't reach the pad.** A web page you visit could otherwise try to read the pad, or quietly replace its text, through your browser. LANning Pad refuses both:
@@ -111,7 +116,7 @@ With **Settings › General › Show connected devices** on, the toolbar shows h
 **Sharing.** These settings restart sharing when applied:
 
 - port, **This Mac only**, and the pad file
-- password
+- password, and **Lock out a device after** a number of wrong passwords
 - **Other Names for This Mac**: extra names the pad answers to, such as a Tailscale name (see [Keeping it private](#keeping-it-private))
 - Browse Folder
 - **Stop Sharing Automatically**: after no activity, after a fixed time, or both
@@ -207,6 +212,7 @@ If `lanpad` is in a folder you can't write to, such as `/usr/local/bin`, run `su
 lanpad                                   share on port 8001 to the whole network
 lanpad -open                             also open the pad in this machine's browser
 lanpad -password mysecret                require a password (or set LANPAD_PASSWORD)
+lanpad -max-password-tries 5             lock out a device after 5 wrong passwords
 lanpad -bind 127.0.0.1                   only this machine can connect
 lanpad -allow-host mymac.tail1234.ts.net also answer to a Tailscale (or other) name
 lanpad -port 9000 -file ~/notes/pad.txt  another port and pad file
@@ -228,6 +234,7 @@ Options can be written with one dash or two (`-open` or `--open`). Durations use
 | `-bind` | `0.0.0.0` | Address to listen on. `127.0.0.1` means this machine only. |
 | `-file` | `~/.lanpad.txt` | File the pad is saved to. |
 | `-password` | `$LANPAD_PASSWORD` | Require this password. Prefer the environment variable: a flag is visible to other users through `ps`. |
+| `-max-password-tries` | `0` (no limit) | With a password, lock out a device after this many different wrong passwords until you type `unlock`. See [Keeping it private](#keeping-it-private). |
 | `-allow-host` | none | Also answer to this name, such as a Tailscale name. Repeat it or separate names with commas; `*.ts.net` allows a whole domain. IP addresses, `localhost` and this computer's own name always work. |
 | `-open` | off | Open the pad in this machine's browser after starting. |
 | `-files-dir` | `~/.lanpad-files` | Folder shared files are kept in. |
@@ -253,6 +260,7 @@ On macOS, the first run asks whether to allow incoming connections. Click **Allo
 
 - **Other devices can't connect.** Check that both are on the same network, that macOS allowed incoming connections for `lanpad` (System Settings › Network › Firewall › Options), and that **This Mac only** is off. Guest Wi-Fi networks often block devices from reaching each other.
 - **"Port … is already in use."** Another `lanpad` (or another program) holds the port. In the app, choose **Stop Other Server…**, or pick another port.
+- **"Too many wrong passwords".** That device is locked out. On the computer sharing the pad, choose **Locked Out › Unlock** in the app's menu, or type `unlock` in the `lanpad` window. Stopping and starting sharing also unlocks it.
 - **"LANning Pad doesn't answer to the name …".** You opened the pad by a name it doesn't know, such as a Tailscale name. Add the name with `-allow-host`, or in **Settings › Sharing › Other Names for This Mac**, or open the pad by its IP address.
 - **A download says "network error" or "check internet connection".** The page belongs to a server that has stopped. Reload the page, or open the current address from the app.
 - **The shortcut doesn't work.** See [Show Pad shortcut](#show-pad-shortcut). Some apps turn on Secure Keyboard Entry (Terminal's setting, some password managers and password fields), which hides key presses from every app until it's turned off. Plain key combinations aren't affected.
