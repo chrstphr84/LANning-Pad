@@ -70,6 +70,8 @@ Examples:
   lanpad                                  share on port 8001 to the whole network
   lanpad -password mysecret -open         require a password; open the pad here too
   lanpad -bind 127.0.0.1                  only this machine can connect
+  lanpad -allow-host mymac.tail1234.ts.net
+                                          also answer to a Tailscale (or other) name
   lanpad -browse ~/Builds                 also list ~/Builds read-only at /browse/
   lanpad -history-lines 5000              keep a longer history of earlier pad text
   lanpad -idle-timeout 30m -max-duration 4h
@@ -92,7 +94,8 @@ func main() {
 	bind := flag.String("bind", "0.0.0.0", "address to listen on (127.0.0.1 = this machine only)")
 	file := flag.String("file", filepath.Join(home, ".lanpad.txt"), "file the pad is saved to")
 	password := flag.String("password", os.Getenv("LANPAD_PASSWORD"),
-		"require this password in the browser (default $LANPAD_PASSWORD; empty = no password)")
+		"require this password in the browser (default $LANPAD_PASSWORD; empty = no password).\n"+
+			"Other users of this computer can see a -password value in ps; set LANPAD_PASSWORD instead")
 	historyFile := flag.String("history", filepath.Join(home, ".lanpad-history.txt"),
 		"file earlier versions of the pad are kept in, newest at the bottom")
 	historyLines := flag.Int("history-lines", 1000, "most lines the history file keeps, oldest dropped first (0 = no history)")
@@ -106,6 +109,10 @@ func main() {
 	idleTimeout := flag.Duration("idle-timeout", 0,
 		"stop sharing after this long with nothing edited, shared, downloaded or browsed, e.g. 30m (0 = never)")
 	maxDuration := flag.Duration("max-duration", 0, "stop sharing this long after starting, e.g. 4h (0 = never)")
+	var allowHosts hostFlag
+	flag.Var(&allowHosts, "allow-host",
+		"also answer to this name, e.g. a Tailscale name (mymac.tail1234.ts.net or *.ts.net); repeat or\n"+
+			"separate with commas. IP addresses, localhost and this computer's own name always work")
 	quiet := flag.Bool("quiet", false, "don't print a line when a new device connects")
 	supervised := flag.Bool("supervised", false,
 		"for the macOS companion: print JSON events on stdout and exit when stdin closes")
@@ -128,6 +135,15 @@ func main() {
 			os.Exit(1)
 		}
 		return
+	}
+
+	hosts, err := newHostList(allowHosts)
+	if err != nil {
+		if *supervised {
+			emit(map[string]any{"event": "error", "code": "bad_allow_host", "message": err.Error()})
+			os.Exit(1)
+		}
+		log.Fatal(err)
 	}
 
 	p, err := newPad(*file)
@@ -199,7 +215,7 @@ func main() {
 	actualPort := ln.Addr().(*net.TCPAddr).Port
 
 	tr := newTracker()
-	srv := &http.Server{Handler: newHandler(p, fs, br, *password, tr), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: guard(hosts, newHandler(p, fs, br, *password, tr)), ReadHeaderTimeout: 10 * time.Second}
 	started := time.Now()
 	stop := func(reason string) {
 		if *supervised {

@@ -66,6 +66,7 @@ final class ServerController {
         p.arguments! += ["-history", settings.historyPath, "-history-lines", String(max(settings.historyLines, 0))]
         if settings.idleTimeoutMinutes > 0 { p.arguments! += ["-idle-timeout", "\(settings.idleTimeoutMinutes)m"] }
         if settings.maxDurationMinutes > 0 { p.arguments! += ["-max-duration", "\(settings.maxDurationMinutes)m"] }
+        if !settings.allowedHostList.isEmpty { p.arguments! += ["-allow-host", settings.allowedHostList.joined(separator: ",")] }
         if let folder = settings.activeBrowseFolder {
             p.arguments! += ["-browse", folder]
             if settings.browseHidden { p.arguments!.append("-browse-hidden") }

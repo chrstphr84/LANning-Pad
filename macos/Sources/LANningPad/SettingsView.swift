@@ -15,6 +15,7 @@ struct SettingsView: View {
     @State private var browseEnabled: Bool
     @State private var browseFolder: String
     @State private var browseHidden: Bool
+    @State private var allowedHosts: String
     @State private var idleTimeout: Int
     @State private var maxDuration: Int
     @State private var historyOn: Bool
@@ -33,6 +34,7 @@ struct SettingsView: View {
         _browseEnabled = State(initialValue: settings.browseEnabled)
         _browseFolder = State(initialValue: settings.browseFolder)
         _browseHidden = State(initialValue: settings.browseHidden)
+        _allowedHosts = State(initialValue: settings.allowedHosts)
         _idleTimeout = State(initialValue: settings.idleTimeoutMinutes)
         _maxDuration = State(initialValue: settings.maxDurationMinutes)
         _historyOn = State(initialValue: settings.historyLines > 0)
@@ -50,6 +52,7 @@ struct SettingsView: View {
             || requirePassword != settings.requirePassword || (requirePassword && password != savedPassword)
             || browseEnabled != settings.browseEnabled || browseFolder != settings.browseFolder
             || browseHidden != settings.browseHidden
+            || AppSettings.hostEntries(allowedHosts) != settings.allowedHostList
             || idleTimeout != settings.idleTimeoutMinutes || maxDuration != settings.maxDurationMinutes
             || historyValue != settings.historyLines
     }
@@ -57,6 +60,9 @@ struct SettingsView: View {
         if !(1...65535).contains(port) { return "Port must be between 1 and 65535." }
         if requirePassword && password.isEmpty { return "Enter a password, or turn off “Require a password”." }
         if filePath.trimmingCharacters(in: .whitespaces).isEmpty { return "Choose a file for the pad." }
+        if let bad = AppSettings.hostEntries(allowedHosts).first(where: { !AppSettings.validHostEntry($0) }) {
+            return "“\(bad)” isn't a name. Enter names only, such as mymac.tail1234.ts.net, without http:// or a port."
+        }
         if browseEnabled {
             if browseFolder.isEmpty { return "Choose a folder to share, or turn off “Share a folder”." }
             var isDir: ObjCBool = false
@@ -102,6 +108,16 @@ struct SettingsView: View {
                 Text("Access")
             } footer: {
                 Text("The pad uses plain HTTP: the password and text travel unencrypted. Share only on networks you trust.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
+            }
+            Section {
+                TextField("Also answer to", text: $allowedHosts, prompt: Text("mymac.tail1234.ts.net, *.ts.net"))
+            } header: {
+                Text("Other Names for This Mac")
+            } footer: {
+                Text("To stop websites from reading the pad, LANning Pad only answers to addresses it knows: IP addresses (including Tailscale's 100.x addresses), localhost, and this Mac's own name. If you open the pad by another name, such as a Tailscale MagicDNS name or your own DNS name, add it here. Separate names with commas; *.ts.net allows every name in that domain. From the command line: lanpad -allow-host mymac.tail1234.ts.net.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .multilineTextAlignment(.leading)
@@ -243,6 +259,7 @@ struct SettingsView: View {
         settings.browseEnabled = browseEnabled
         settings.browseFolder = browseFolder
         settings.browseHidden = browseHidden
+        settings.allowedHosts = AppSettings.hostEntries(allowedHosts).joined(separator: ", ")
         settings.idleTimeoutMinutes = idleTimeout
         settings.maxDurationMinutes = maxDuration
         settings.historyLines = historyValue

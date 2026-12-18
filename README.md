@@ -104,6 +104,8 @@ Without a password, anyone on the network can read and edit the pad. With `-pass
 
 Prefer the environment variable: a `-password` flag is visible to other users of the same machine through `ps`.
 
+Other websites can't read or change the pad through your browser, with or without a password. The pad only answers to IP addresses, `localhost` and the computer's own name. To open it by another name, such as a Tailscale name, add the name with `-allow-host mymac.tail1234.ts.net`, or in the app under **Settings › Sharing › Other Names for This Mac**.
+
 The connection is plain HTTP, so the password and the pad's text travel unencrypted. That's fine on a home or lab network you trust, but not on shared or public Wi-Fi.
 
 ## Versioning

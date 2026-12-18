@@ -274,3 +274,13 @@ func TestDeleteManyFiles(t *testing.T) {
 		t.Fatalf("staging dir after removing all: %v", got)
 	}
 }
+
+func TestCleanNameStripsInvisibleFormatting(t *testing.T) {
+	// U+202E flips the rest of the name, so "report\u202Etxt.exe" shows as "reportexe.txt".
+	if got := cleanName("report\u202Etxt.exe"); got != "reporttxt.exe" {
+		t.Fatalf("cleanName = %q", got)
+	}
+	if got := cleanName("a\u200Bb\uFEFF.txt"); got != "ab.txt" {
+		t.Fatalf("cleanName = %q", got)
+	}
+}

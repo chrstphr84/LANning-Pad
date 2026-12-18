@@ -4,6 +4,22 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.18.0] - 2026-12-18
+
+### Security
+- **Websites can no longer read the pad.** A page could point a name it controls at this computer (DNS rebinding) and read the pad as if it were its own. The server now answers only to IP addresses, `localhost` and the computer's own name, and returns 421 for any other name.
+- **Websites can no longer change the pad.** A page could post to the pad's address in the background and replace its text or add files, even with a password set. Saves, uploads and removals are now accepted only from the pad's own page, using the `Sec-Fetch-Site` and `Origin` headers browsers add. Pages that were already open and `curl` scripts keep working unchanged.
+- Shared file names lose invisible formatting characters, such as the right-to-left override that can make `exe.txt` look like `txt.exe`.
+
+### Added
+- **`-allow-host`**, and **Settings › Sharing › Other Names for This Mac** in the app, for opening the pad by another name, such as a Tailscale name. `*.ts.net` allows a whole domain.
+
+### Changed
+- `lanpad --help` notes that a `-password` value is visible in `ps`, and suggests `LANPAD_PASSWORD`.
+
+### Removed
+- `lanpad.py`, the original Python version, which nothing used.
+
 ## [0.17.0] - 2026-12-15
 
 ### Added
@@ -211,7 +227,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.17.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.18.0...HEAD
+[0.18.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.16.0...v0.17.0
 [0.16.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.15.0...v0.16.0
 [0.15.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.14.0...v0.15.0

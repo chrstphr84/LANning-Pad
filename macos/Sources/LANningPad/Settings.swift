@@ -20,6 +20,8 @@ final class AppSettings {
     var idleTimeoutMinutes: Int { didSet { d.set(idleTimeoutMinutes, forKey: "idleTimeoutMinutes") } }
     /// Minutes after starting before sharing stops (0 = never).
     var maxDurationMinutes: Int { didSet { d.set(maxDurationMinutes, forKey: "maxDurationMinutes") } }
+    /// Extra names the server answers to (lanpad -allow-host), separated by commas or spaces.
+    var allowedHosts: String { didSet { d.set(allowedHosts, forKey: "allowedHosts") } }
     var showDevices: Bool { didSet { d.set(showDevices, forKey: "showDevices") } }
     /// Most lines ~/.lanpad-history.txt keeps (0 = no history).
     var historyLines: Int { didSet { d.set(historyLines, forKey: "historyLines") } }
@@ -89,6 +91,7 @@ final class AppSettings {
             "browseHidden": false,
             "idleTimeoutMinutes": 0,
             "maxDurationMinutes": 0,
+            "allowedHosts": "",
             "showDevices": true,
             "historyLines": 1000,
             "floatingPad": false,
@@ -116,6 +119,7 @@ final class AppSettings {
         preferredInterface = d.string(forKey: "preferredInterface")
         idleTimeoutMinutes = d.integer(forKey: "idleTimeoutMinutes")
         maxDurationMinutes = d.integer(forKey: "maxDurationMinutes")
+        allowedHosts = d.string(forKey: "allowedHosts") ?? ""
         showDevices = d.bool(forKey: "showDevices")
         historyLines = d.integer(forKey: "historyLines")
         floatingPad = d.bool(forKey: "floatingPad")
@@ -140,6 +144,26 @@ final class AppSettings {
             d.removeObject(forKey: "hotKey")
         } else {
             shortcut = .defaultShowPad
+        }
+    }
+
+    /// allowedHosts split into entries, as passed to -allow-host.
+    var allowedHostList: [String] { Self.hostEntries(allowedHosts) }
+
+    static func hostEntries(_ s: String) -> [String] {
+        s.split(whereSeparator: { $0 == "," || $0.isWhitespace }).map(String.init)
+    }
+
+    /// Mirrors the server's check, so a typo is caught in Settings instead of failing to start.
+    static func validHostEntry(_ e: String) -> Bool {
+        var name = e.lowercased()
+        if name == "*" { return true }
+        if name.hasPrefix("*.") { name.removeFirst(2) }
+        if name.hasSuffix(".") { name.removeLast() }
+        guard !name.isEmpty, name.count <= 253 else { return false }
+        return name.split(separator: ".", omittingEmptySubsequences: false).allSatisfy { label in
+            !label.isEmpty && label.count <= 63
+                && label.allSatisfy { ("a"..."z").contains($0) || ("0"..."9").contains($0) || $0 == "-" || $0 == "_" }
         }
     }
 
