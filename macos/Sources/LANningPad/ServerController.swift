@@ -69,6 +69,7 @@ final class ServerController {
         ]
         p.arguments! += ["-history", settings.historyPath, "-history-lines", String(max(settings.historyLines, 0))]
         if settings.idleTimeoutMinutes > 0 { p.arguments! += ["-idle-timeout", "\(settings.idleTimeoutMinutes)m"] }
+        if settings.autoRefreshMinutes > 0 { p.arguments! += ["-auto-refresh", "\(settings.autoRefreshMinutes)m"] }
         if settings.uploadTimeoutSeconds > 0 { p.arguments! += ["-upload-timeout", "\(settings.uploadTimeoutSeconds)s"] }
         if settings.maxDurationMinutes > 0 { p.arguments! += ["-max-duration", "\(settings.maxDurationMinutes)m"] }
         if settings.requirePassword && settings.maxPasswordTries > 0 {

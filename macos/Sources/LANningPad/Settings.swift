@@ -22,6 +22,8 @@ final class AppSettings {
     var idleTimeoutMinutes: Int { didSet { d.set(idleTimeoutMinutes, forKey: "idleTimeoutMinutes") } }
     /// Seconds an upload may send nothing before it's dropped (lanpad -upload-timeout; 0 = never).
     var uploadTimeoutSeconds: Int { didSet { d.set(uploadTimeoutSeconds, forKey: "uploadTimeoutSeconds") } }
+    /// Minutes between reloads of open pad pages (lanpad -auto-refresh; 0 = never).
+    var autoRefreshMinutes: Int { didSet { d.set(autoRefreshMinutes, forKey: "autoRefreshMinutes") } }
     /// Minutes after starting before sharing stops (0 = never).
     var maxDurationMinutes: Int { didSet { d.set(maxDurationMinutes, forKey: "maxDurationMinutes") } }
     /// Extra names the server answers to (lanpad -allow-host), separated by commas or spaces.
@@ -97,6 +99,7 @@ final class AppSettings {
             "idleTimeoutMinutes": 0,
             "maxDurationMinutes": 0,
             "uploadTimeoutSeconds": 0,
+            "autoRefreshMinutes": 0,
             "allowedHosts": "",
             "showDevices": true,
             "historyLines": 1000,
@@ -127,6 +130,7 @@ final class AppSettings {
         idleTimeoutMinutes = d.integer(forKey: "idleTimeoutMinutes")
         maxDurationMinutes = d.integer(forKey: "maxDurationMinutes")
         uploadTimeoutSeconds = d.integer(forKey: "uploadTimeoutSeconds")
+        autoRefreshMinutes = d.integer(forKey: "autoRefreshMinutes")
         allowedHosts = d.string(forKey: "allowedHosts") ?? ""
         showDevices = d.bool(forKey: "showDevices")
         historyLines = d.integer(forKey: "historyLines")

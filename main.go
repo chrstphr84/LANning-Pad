@@ -75,6 +75,7 @@ Examples:
   lanpad -allow-host mymac.tail1234.ts.net
                                           also answer to a Tailscale (or other) name
   lanpad -upload-timeout 1m               drop an upload that sends nothing for a minute
+  lanpad -auto-refresh 30m                reload open pad pages every 30 minutes
   lanpad -browse ~/Builds                 also list ~/Builds read-only at /browse/
   lanpad -history-lines 5000              keep a longer history of earlier pad text
   lanpad -idle-timeout 30m -max-duration 4h
@@ -105,6 +106,9 @@ func main() {
 	filesDir := flag.String("files-dir", filepath.Join(home, ".lanpad-files"), "folder shared files are staged in")
 	maxFileMB := flag.Int64("max-file-mb", 1024, "largest file that can be shared, in MB")
 	maxTotalMB := flag.Int64("max-total-mb", 4096, "total size of all shared files, in MB")
+	autoRefresh := flag.Duration("auto-refresh", 0,
+		"reload open pad pages this often, e.g. 30m, so they pick up a newer page after an update;\n"+
+			"a page waits until its text is saved and nobody is typing (0 = never; at least 1m)")
 	uploadTimeout := flag.Duration("upload-timeout", 0,
 		"drop an upload that sends nothing for this long and free the space it held, e.g. 1m (0 = never)")
 	keepFiles := flag.Duration("keep-files", 24*time.Hour, "remove shared files after this long (0 = keep until removed)")
@@ -190,6 +194,10 @@ func main() {
 		log.Fatalf("files folder %s: %v", *filesDir, err)
 	}
 	fs.uploadIdle = max(*uploadTimeout, 0)
+	refreshEvery := *autoRefresh
+	if refreshEvery > 0 {
+		refreshEvery = max(refreshEvery, time.Minute) // a page reloading every few seconds would be unusable
+	}
 	go func() {
 		for range time.Tick(time.Minute) {
 			fs.expire()
@@ -228,7 +236,7 @@ func main() {
 		lk = newLockout(*maxTries)
 	}
 	tr := newTracker()
-	srv := &http.Server{Handler: guard(hosts, newHandler(p, fs, br, *password, tr, lk)), ReadHeaderTimeout: 10 * time.Second}
+	srv := &http.Server{Handler: guard(hosts, newHandler(p, fs, br, *password, tr, lk, refreshEvery)), ReadHeaderTimeout: 10 * time.Second}
 	started := time.Now()
 	stop := func(reason string) {
 		if *supervised {

@@ -10,6 +10,7 @@ struct HelpView: View {
                 topic("Share", "Start Sharing, then open the address shown in the pad window (or scan Show QR Code) on your other device. Everyone sees and edits the same text. It's saved on this Mac.")
                 topic("Files", "Drop files on the pad, or use Add files…, on any device. They appear under Shared files for every device to download, and are removed after 24 hours. Remove All, or Select and tick several, removes them in one go. Settings › Sharing › Uploads can drop an upload that stalls.")
                 topic("Browse Folder", "Settings › Sharing can list one folder read-only, with downloads, at /browse/.")
+                topic("Auto-refresh", "Settings › Sharing › Auto-Refresh reloads open pads on other devices on a timer, so they pick up changes after an update. A page waits until its text is saved and nobody is typing.")
                 topic("Links", "Web addresses in the pad are underlined. ⌘-click one, or right-click it and choose Open Link, to open it in the browser set in Settings › General. A plain click still edits it.")
             }
             Section("Keeping It Private") {

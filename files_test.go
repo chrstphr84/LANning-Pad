@@ -25,7 +25,7 @@ func newFileServer(t *testing.T, dir string, maxFile, maxTotal int64, password s
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(newHandler(p, fs, nil, password, nil, nil))
+	srv := httptest.NewServer(newHandler(p, fs, nil, password, nil, nil, 0))
 	t.Cleanup(srv.Close)
 	return srv, fs
 }

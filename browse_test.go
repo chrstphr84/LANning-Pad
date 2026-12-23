@@ -51,7 +51,7 @@ func newBrowseServer(t *testing.T, dir string, showHidden bool, password string)
 			t.Fatal(err)
 		}
 	}
-	srv := httptest.NewServer(newHandler(p, fs, br, password, nil, nil))
+	srv := httptest.NewServer(newHandler(p, fs, br, password, nil, nil, 0))
 	t.Cleanup(srv.Close)
 	return srv
 }

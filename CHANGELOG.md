@@ -4,6 +4,11 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.22.0] - 2026-12-23
+
+### Added
+- **Optional auto-refresh for open pads.** With `-auto-refresh 30m`, or **Settings › Sharing › Auto-Refresh › Reload open pads every**, open pad pages reload themselves that often, so pages left open on other devices pick up a newer page after an update. A page reloads only when nothing can be lost: its text is saved, no upload is listed, nobody has typed for 10 seconds, and the host answers. The cursor, selection and scroll position stay put. Off by default; at least one minute.
+
 ## [0.21.0] - 2026-12-22
 
 ### Security
@@ -248,7 +253,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.21.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.22.0...HEAD
+[0.22.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.21.0...v0.22.0
 [0.21.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.18.0...v0.19.0

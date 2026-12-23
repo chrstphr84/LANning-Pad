@@ -42,6 +42,7 @@ LANPAD_PASSWORD='correct horse' lanpad
 lanpad -version
 lanpad -keep-files 0   # keep shared files until removed (default: 24h)
 lanpad -upload-timeout 1m # drop an upload that sends nothing for a minute
+lanpad -auto-refresh 30m  # reload open pad pages every 30 minutes
 lanpad -browse ~/Builds # also share this folder read-only at /browse/
 lanpad -idle-timeout 30m # stop after 30 minutes with nothing edited, shared or downloaded
 lanpad -max-duration 4h  # stop 4 hours after starting

@@ -19,7 +19,7 @@ func lockedServer(t *testing.T, tries int) (http.Handler, *lockout) {
 		t.Fatal(err)
 	}
 	lk := newLockout(tries)
-	return newHandler(p, nil, nil, "right", nil, lk), lk
+	return newHandler(p, nil, nil, "right", nil, lk, 0), lk
 }
 
 // try sends GET /text from addr with the given password ("" = none).
@@ -100,7 +100,7 @@ func TestLockoutSuccessResetsCount(t *testing.T) {
 func TestLockoutOffAndUnlockAll(t *testing.T) {
 	store := filepath.Join(t.TempDir(), "pad.txt")
 	p, _ := newPad(store)
-	h := newHandler(p, nil, nil, "right", nil, nil)
+	h := newHandler(p, nil, nil, "right", nil, nil, 0)
 	for i := range 50 {
 		try(h, "10.0.0.9:1", strings.Repeat("x", i+1))
 	}

@@ -25,6 +25,7 @@ Open the host's address (for example `http://192.168.1.10:8001`) in any browser.
 - The status in the bottom corner says **Saving…**, **Saved to host** or **Unsaved**. If the host can't be reached, your text stays in the page and saves when the host is back.
 - If two devices edit at once, the second to save sees a banner and chooses **Keep my version** or **Load host copy**. Nothing is overwritten without that choice.
 - **Copy text** copies the whole pad, which is handy on a phone.
+- **Auto-refresh (optional)**: a page keeps the version it opened with, so pages left open on other devices miss changes from an update until they're reloaded. `-auto-refresh 30m`, or **Reload open pads every** in **Settings › Sharing › Auto-Refresh**, has open pads reload themselves that often. A page waits until its text is saved, no upload is listed and nobody has typed for 10 seconds, and skips the reload if the host can't be reached. The cursor and scroll position stay where they were.
 - **Links**: web addresses typed or pasted in the pad (starting with `http://`, `https://` or `www.`) are underlined. ⌘-click one on a Mac, or Ctrl-click on Windows and Linux, to open it in a new tab. A plain click still puts the cursor in the link so you can edit it. In the Mac app, links open in the browser chosen in **Settings › General**, and right-clicking a link adds **Open Link** and **Copy Link** to the menu. Phones and tablets show the underline but can't open links from the pad.
 
 ### History
@@ -120,6 +121,7 @@ With **Settings › General › Show connected devices** on, the toolbar shows h
 - password, and **Lock out a device after** a number of wrong passwords
 - **Other Names for This Mac**: extra names the pad answers to, such as a Tailscale name (see [Keeping it private](#keeping-it-private))
 - Browse Folder
+- **Auto-Refresh**: reload open pads on a timer (see [The pad](#the-pad))
 - **Uploads**: drop an upload that sends nothing for a set time (see [Shared files](#shared-files))
 - **Stop Sharing Automatically**: after no activity, after a fixed time, or both
 - **History**: on or off, and how many lines to keep (see [History](#history))
@@ -225,6 +227,7 @@ lanpad -idle-timeout 30m                 stop after 30 minutes with no activity
 lanpad -max-duration 4h                  stop 4 hours after starting
 lanpad -keep-files 0                     keep shared files until removed (default 24h)
 lanpad -upload-timeout 1m                drop an upload that sends nothing for a minute
+lanpad -auto-refresh 30m                 reload open pad pages every 30 minutes
 lanpad -quiet                            don't print a line when a device connects
 lanpad -history-lines 5000               keep a longer history of earlier pad text
 lanpad -version
@@ -246,6 +249,7 @@ Options can be written with one dash or two (`-open` or `--open`). Durations use
 | `-max-file-mb` | `1024` | Largest file that can be shared, in MB. |
 | `-max-total-mb` | `4096` | Total size of all shared files, in MB. |
 | `-keep-files` | `24h` | Remove shared files after this long. `0` keeps them until removed. |
+| `-auto-refresh` | off | Reload open pad pages this often (at least `1m`), so they pick up a newer page after an update. A page waits until its text is saved and nobody is typing, and skips the reload if it can't reach the host. |
 | `-upload-timeout` | off | Drop an upload that sends nothing for this long, and free the room it held. A slow upload that keeps sending is never dropped. |
 | `-browse` | off | Share this folder read-only at `/browse/`. |
 | `-browse-hidden` | off | Include hidden files on the Browse page. |

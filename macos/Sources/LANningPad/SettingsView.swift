@@ -20,6 +20,7 @@ struct SettingsView: View {
     @State private var idleTimeout: Int
     @State private var maxDuration: Int
     @State private var uploadTimeout: Int
+    @State private var autoRefresh: Int
     @State private var historyOn: Bool
     @State private var historyLines: Int
     @State private var loginOn = LoginItem.isEnabled
@@ -41,12 +42,14 @@ struct SettingsView: View {
         _idleTimeout = State(initialValue: settings.idleTimeoutMinutes)
         _maxDuration = State(initialValue: settings.maxDurationMinutes)
         _uploadTimeout = State(initialValue: settings.uploadTimeoutSeconds)
+        _autoRefresh = State(initialValue: settings.autoRefreshMinutes)
         _historyOn = State(initialValue: settings.historyLines > 0)
         _historyLines = State(initialValue: settings.historyLines > 0 ? settings.historyLines : 1000)
     }
 
     private static let idleChoices = [0, 5, 15, 30, 60, 120]
     private static let durationChoices = [0, 30, 60, 120, 240, 480]
+    private static let autoRefreshChoices = [0, 5, 15, 30, 60, 240]
     private static let uploadTimeoutChoices = [0, 30, 60, 120, 300]
     private static let triesChoices = [0, 3, 5, 10, 20]
     private static let historyChoices = [100, 500, 1000, 5000, 10000]
@@ -62,6 +65,7 @@ struct SettingsView: View {
             || AppSettings.hostEntries(allowedHosts) != settings.allowedHostList
             || idleTimeout != settings.idleTimeoutMinutes || maxDuration != settings.maxDurationMinutes
             || uploadTimeout != settings.uploadTimeoutSeconds
+            || autoRefresh != settings.autoRefreshMinutes
             || historyValue != settings.historyLines
     }
     private var problem: String? {
@@ -165,6 +169,20 @@ struct SettingsView: View {
                 Text("Stop Sharing Automatically")
             } footer: {
                 Text("Activity means editing, sharing or downloading a file, or browsing; an open pad that nobody uses doesn't count. Stopping disconnects every device. Start sharing again from the menu or the pad window.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
+            }
+            Section {
+                Picker("Reload open pads every", selection: $autoRefresh) {
+                    ForEach(Self.autoRefreshChoices + (Self.autoRefreshChoices.contains(autoRefresh) ? [] : [autoRefresh]), id: \.self) {
+                        Text($0 == 0 ? "Never" : ServerController.minutes($0)).tag($0)
+                    }
+                }
+            } header: {
+                Text("Auto-Refresh")
+            } footer: {
+                Text("A pad page keeps the version of the page it opened with, so after you update LANning Pad, pages already open on other devices don't get the changes until they're reloaded. With a time chosen, every open pad, including the pad window here, reloads itself that often. Text is never lost: a page waits until its text is saved, no upload is in progress, and nobody has typed for 10 seconds, and it skips the reload if it can't reach this Mac. The cursor and scroll position stay where they were. From the command line: lanpad -auto-refresh 30m.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .multilineTextAlignment(.leading)
@@ -290,6 +308,7 @@ struct SettingsView: View {
         settings.idleTimeoutMinutes = idleTimeout
         settings.maxDurationMinutes = maxDuration
         settings.uploadTimeoutSeconds = uploadTimeout
+        settings.autoRefreshMinutes = autoRefresh
         settings.historyLines = historyValue
         model.applyServerSettings()
     }

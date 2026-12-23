@@ -107,10 +107,12 @@
 <script src="/pad.js"></script>
 <script src="/files.js"></script>
 <script src="/links.js"></script>
+<script src="/refresh.js"></script>
 <script>
 const $ = id => document.getElementById(id);
 const t = $('t'), statusEl = $('status');
 let flash = null;
+let syncState = 'loading', lastInputAt = 0;
 
 // In the Mac app, the app opens links in the chosen browser and adds them to the right-click menu.
 const app = window.webkit?.messageHandlers?.lpLink;
@@ -136,7 +138,7 @@ const sync = createSync({
   onLoaded: () => {
     t.readOnly = false;
     t.placeholder = 'Type or paste here…';
-    t.focus();
+    if (!restoreView(sessionStorage, t, window)) t.focus();
   },
   onStatus: render,
   setTimeout: (f, ms) => setTimeout(f, ms),
@@ -145,6 +147,7 @@ const sync = createSync({
 });
 
 function render(st) {
+  syncState = st.state === 'saved' && !st.reachable ? 'offline' : st.state;
   $('conflict').hidden = st.state !== 'conflict';
   $('retry').hidden = !(st.state === 'unsaved' && st.error);
   if (flash) return;
@@ -323,15 +326,30 @@ addEventListener('drop', e => {
   }).filter(Boolean));
 });
 
-t.addEventListener('input', () => sync.edited());
+t.addEventListener('input', () => { lastInputAt = Date.now(); sync.edited(); });
 $('copy').addEventListener('click', copyText);
 $('retry').addEventListener('click', () => sync.retryNow());
 $('keep').addEventListener('click', () => sync.keepMine());
 $('load').addEventListener('click', () => sync.loadHost());
+// With -auto-refresh, reload now and then to pick up a newer page, but only when nothing
+// would be lost: text saved, no uploads listed, no pending Remove, and no typing for 10 s.
+function startAutoRefresh(everyMs) {
+  createAutoRefresh({
+    everyMs,
+    canReload: () => syncState === 'saved' && !flash && Date.now() - lastInputAt > 10000
+      && !(lastState && lastState.uploads.length) && armed.size === 0 && !selecting,
+    check: () => fetch(location.origin + '/config', { cache: 'no-store' }).then(r => r.ok),
+    reload: () => { saveView(sessionStorage, t, window); location.reload(); },
+    setTimeout: (f, ms) => setTimeout(f, ms),
+    clearTimeout: id => clearTimeout(id),
+  }).start();
+}
+
 sync.start();
 files.start();
 // The Browse link only exists when the host chose a folder to share.
 fetch(location.origin + '/config', { cache: 'no-store' }).then(r => r.json()).then(c => {
+  if (c.autoRefresh > 0) startAutoRefresh(c.autoRefresh * 1000);
   if (!c.browse) return;
   $('browse').textContent = 'Browse ' + c.browse;
   $('browse').title = 'Read-only folder shared by the host';

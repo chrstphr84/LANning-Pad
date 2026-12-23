@@ -10,6 +10,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 )
 
 func newTestServer(t *testing.T, initial, password string) (*httptest.Server, string) {
@@ -28,7 +29,7 @@ func newTestServer(t *testing.T, initial, password string) (*httptest.Server, st
 	if err != nil {
 		t.Fatal(err)
 	}
-	srv := httptest.NewServer(newHandler(p, fs, nil, password, nil, nil))
+	srv := httptest.NewServer(newHandler(p, fs, nil, password, nil, nil, 0))
 	t.Cleanup(srv.Close)
 	return srv, store
 }
@@ -155,5 +156,33 @@ func TestFavicon(t *testing.T) {
 	resp.Body.Close()
 	if !strings.Contains(string(b), `rel="icon"`) {
 		t.Error("page doesn't link the icon")
+	}
+}
+
+func TestConfigReportsAutoRefresh(t *testing.T) {
+	p, err := newPad(filepath.Join(t.TempDir(), "pad.txt"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct {
+		every time.Duration
+		want  string
+	}{{0, `"autoRefresh":0`}, {30 * time.Minute, `"autoRefresh":1800`}} {
+		srv := httptest.NewServer(newHandler(p, nil, nil, "", nil, nil, c.every))
+		res, err := http.Get(srv.URL + "/config")
+		if err != nil {
+			t.Fatal(err)
+		}
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if !strings.Contains(string(b), c.want) {
+			t.Errorf("config with %v: %s", c.every, b)
+		}
+		js, err := http.Get(srv.URL + "/refresh.js")
+		if err != nil || js.StatusCode != http.StatusOK {
+			t.Errorf("refresh.js: %v %v", err, js.StatusCode)
+		}
+		js.Body.Close()
+		srv.Close()
 	}
 }

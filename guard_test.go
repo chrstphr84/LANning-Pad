@@ -81,7 +81,7 @@ func newGuardedServer(t *testing.T) (*httptest.Server, string) {
 		t.Fatal(err)
 	}
 	hosts, _ := newHostList(nil)
-	srv := httptest.NewServer(guard(hosts, newHandler(p, fs, nil, "", nil, nil)))
+	srv := httptest.NewServer(guard(hosts, newHandler(p, fs, nil, "", nil, nil, 0)))
 	t.Cleanup(srv.Close)
 	return srv, store
 }
