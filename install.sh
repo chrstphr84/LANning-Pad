@@ -55,11 +55,10 @@ trap 'rm -rf "$tmp"' EXIT
 
 fetch() { curl -fL --retry 2 --progress-bar -o "$tmp/$1" "$BASE/$1" || fail "couldn't download $1."; }
 
-# Releases from 0.16.0 on carry SHA256SUMS; older ones are installed unchecked.
-checksums=0
-if curl -fsSL -o "$tmp/SHA256SUMS" "$BASE/SHA256SUMS" 2>/dev/null; then checksums=1; fi
+# Every release since 0.16.0 carries SHA256SUMS; without it, nothing is installed.
+curl -fsSL -o "$tmp/SHA256SUMS" "$BASE/SHA256SUMS" ||
+	fail "couldn't download SHA256SUMS, so the download can't be checked. Nothing was installed."
 verify() {
-	[ "$checksums" = 1 ] || return 0
 	expected=$(awk -v f="$1" '$2 == f || $2 == "*" f { print $1 }' "$tmp/SHA256SUMS")
 	[ -n "$expected" ] || fail "$1 is missing from SHA256SUMS."
 	if command -v shasum >/dev/null; then actual=$(shasum -a 256 "$tmp/$1" | awk '{print $1}')

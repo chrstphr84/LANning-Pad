@@ -1,7 +1,12 @@
 package main
 
 import (
+	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -17,6 +22,37 @@ import (
 )
 
 const releasesAPI = "https://api.github.com/repos/chrstphr84/LANning-Pad/releases/latest"
+
+// releaseKey checks SHA256SUMS.sig, which release/signsums writes with the private half.
+// Changing it means existing copies refuse new releases until updated by hand.
+var releaseKey = mustPublicKey("P+uebgzZ80DeRXM1mbFfuTsIsOyqwxaRW9qj/80p2vg=")
+
+func mustPublicKey(b64 string) ed25519.PublicKey {
+	b, err := base64.StdEncoding.DecodeString(b64)
+	if err != nil || len(b) != ed25519.PublicKeySize {
+		panic("bad release key")
+	}
+	return ed25519.PublicKey(b)
+}
+
+// signedChecksum verifies sig over sums with key, then returns the SHA-256 that sums lists for name.
+func signedChecksum(key ed25519.PublicKey, sums, sig []byte, name string) ([]byte, error) {
+	raw, err := base64.StdEncoding.DecodeString(strings.TrimSpace(string(sig)))
+	if err != nil || !ed25519.Verify(key, sums, raw) {
+		return nil, errors.New("the release's checksums aren't signed by LANning Pad's release key; nothing was installed")
+	}
+	for line := range strings.Lines(string(sums)) {
+		f := strings.Fields(line)
+		if len(f) == 2 && strings.TrimPrefix(f[1], "*") == name {
+			sum, err := hex.DecodeString(f[0])
+			if err != nil || len(sum) != sha256.Size {
+				break
+			}
+			return sum, nil
+		}
+	}
+	return nil, fmt.Errorf("the release's checksums don't list %s; nothing was installed", name)
+}
 
 type release struct {
 	Tag     string `json:"tag_name"`
@@ -95,6 +131,7 @@ type updater struct {
 	goarch  string
 	out     io.Writer
 	trusted func(string) bool
+	key     ed25519.PublicKey
 }
 
 func newUpdater(out io.Writer) (*updater, error) {
@@ -108,6 +145,7 @@ func newUpdater(out io.Writer) (*updater, error) {
 	return &updater{
 		api: releasesAPI, client: &http.Client{Timeout: 5 * time.Minute},
 		current: version, exe: exe, goos: runtime.GOOS, goarch: runtime.GOARCH, out: out, trusted: trustedDownload,
+		key: releaseKey,
 	}, nil
 }
 
@@ -152,18 +190,40 @@ func (u *updater) run(ctx context.Context, checkOnly bool) error {
 		return nil
 	}
 	name := assetName(u.goos, u.goarch)
-	var src string
-	var size int64
+	assets := map[string]struct {
+		url  string
+		size int64
+	}{}
 	for _, a := range r.Assets {
-		if a.Name == name {
-			src, size = a.URL, a.Size
-		}
+		assets[a.Name] = struct {
+			url  string
+			size int64
+		}{a.URL, a.Size}
 	}
-	if src == "" {
+	bin, ok := assets[name]
+	if !ok {
 		return fmt.Errorf("release %s has no %s download; get it from %s", latest, name, r.HTMLURL)
 	}
-	if !u.trusted(src) {
-		return fmt.Errorf("refusing to download from %s", src)
+	sumsAsset, ok1 := assets["SHA256SUMS"]
+	sigAsset, ok2 := assets["SHA256SUMS.sig"]
+	if !ok1 || !ok2 {
+		return fmt.Errorf("release %s isn't signed, so it can't be checked; nothing was installed. Get it from %s", latest, r.HTMLURL)
+	}
+	for _, src := range []string{bin.url, sumsAsset.url, sigAsset.url} {
+		if !u.trusted(src) {
+			return fmt.Errorf("refusing to download from %s", src)
+		}
+	}
+	var sums, sig bytes.Buffer
+	if err := u.download(ctx, sumsAsset.url, sumsAsset.size, &sums, 1<<20); err != nil {
+		return err
+	}
+	if err := u.download(ctx, sigAsset.url, sigAsset.size, &sig, 4<<10); err != nil {
+		return err
+	}
+	want, err := signedChecksum(u.key, sums.Bytes(), sig.Bytes(), name)
+	if err != nil {
+		return err
 	}
 	fmt.Fprintf(u.out, "Downloading lanpad %s…\n", latest)
 
@@ -173,12 +233,16 @@ func (u *updater) run(ctx context.Context, checkOnly bool) error {
 		return permissionHint(err, u.exe)
 	}
 	defer os.Remove(tmp.Name())
-	if err := u.download(ctx, src, size, tmp); err != nil {
+	h := sha256.New()
+	if err := u.download(ctx, bin.url, bin.size, io.MultiWriter(tmp, h), 512<<20); err != nil {
 		tmp.Close()
 		return err
 	}
 	if err := tmp.Close(); err != nil {
 		return err
+	}
+	if !bytes.Equal(h.Sum(nil), want) {
+		return fmt.Errorf("the download doesn't match the release's signed checksum; nothing was installed")
 	}
 	if err := os.Chmod(tmp.Name(), 0o755); err != nil {
 		return err
@@ -198,7 +262,7 @@ func (u *updater) run(ctx context.Context, checkOnly bool) error {
 	return nil
 }
 
-func (u *updater) download(ctx context.Context, src string, size int64, dst io.Writer) error {
+func (u *updater) download(ctx context.Context, src string, size int64, dst io.Writer, limit int64) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, src, nil)
 	if err != nil {
 		return err
@@ -212,7 +276,7 @@ func (u *updater) download(ctx context.Context, src string, size int64, dst io.W
 	if resp.StatusCode != http.StatusOK {
 		return fmt.Errorf("download failed: %s", resp.Status)
 	}
-	n, err := io.Copy(dst, io.LimitReader(resp.Body, 512<<20))
+	n, err := io.Copy(dst, io.LimitReader(resp.Body, limit))
 	if err != nil {
 		return fmt.Errorf("download failed: %w", err)
 	}

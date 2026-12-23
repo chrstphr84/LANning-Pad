@@ -179,7 +179,7 @@ On macOS or Linux, one command installs the latest release:
 curl -fsSL https://raw.githubusercontent.com/chrstphr84/LANning-Pad/main/install.sh | sh
 ```
 
-On a Mac it installs **LANning Pad** in Applications (or `~/Applications` if Applications isn't writable) and `lanpad` in `/usr/local/bin`; on Linux, just `lanpad`. Add `sh -s -- --app-only` or `--cli-only` to install one of them, and set `LANPAD_BIN_DIR` to put `lanpad` elsewhere. Each download is checked against the release's `SHA256SUMS` before anything is installed. A running copy of the app is quit, replaced and reopened. Files downloaded this way aren't marked as coming from the internet, so the app opens without the right-click step below.
+On a Mac it installs **LANning Pad** in Applications (or `~/Applications` if Applications isn't writable) and `lanpad` in `/usr/local/bin`; on Linux, just `lanpad`. Add `sh -s -- --app-only` or `--cli-only` to install one of them, and set `LANPAD_BIN_DIR` to put `lanpad` elsewhere. Each download is checked against the release's `SHA256SUMS` before anything is installed; without that file, nothing is installed. A running copy of the app is quit, replaced and reopened. Files downloaded this way aren't marked as coming from the internet, so the app opens without the right-click step below.
 
 ### The Mac app
 
@@ -189,7 +189,7 @@ If it's opened from anywhere other than Applications, the app offers to move its
 
 From source, `make install-app` builds the app, quits the copy in Applications if it's running, replaces it, and reopens it.
 
-**Check for Updates…** in the menu, the pad window's ⋯ menu, or **Settings › General › Updates** looks for a newer release on GitHub. If there is one, it lists a few highlights (the rest is summed up as improvements and bug fixes; **Release Notes** opens the full notes on GitHub) and offers **Install and Relaunch**, which downloads the new version, replaces this copy in place and reopens it. The app also checks on its own once a day. That check sends nothing about you or your devices; it reads the public release list.
+**Check for Updates…** in the menu, the pad window's ⋯ menu, or **Settings › General › Updates** looks for a newer release on GitHub. If there is one, it lists a few highlights (the rest is summed up as improvements and bug fixes; **Release Notes** opens the full notes on GitHub) and offers **Install and Relaunch**, which downloads the new version, replaces this copy in place and reopens it. A download that isn't signed by the same certificate as the running copy, or has been changed since it was signed, is refused and nothing is installed. The app also checks on its own once a day. That check sends nothing about you or your devices; it reads the public release list.
 
 ### Keeping permissions across updates
 
@@ -203,6 +203,8 @@ When you build from source, a local signing certificate avoids this: run `macos/
 lanpad -check-update     say whether a newer release is available
 lanpad -update           download it and replace this lanpad
 ```
+
+`lanpad -update` installs a new version only if the release's `SHA256SUMS` carries a valid signature from LANning Pad's release key, built into `lanpad`, and the download matches it. Otherwise it stops and leaves the current version in place.
 
 If `lanpad` is in a folder you can't write to, such as `/usr/local/bin`, run `sudo lanpad -update`. On Windows, the old version is kept beside the new one as `lanpad.exe.old`, and is removed by the next update.
 

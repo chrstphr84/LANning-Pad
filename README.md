@@ -12,7 +12,7 @@ curl -fsSL https://raw.githubusercontent.com/chrstphr84/LANning-Pad/main/install
 ```
 
 - `sh -s -- --app-only` or `sh -s -- --cli-only` installs just one of them. `LANPAD_BIN_DIR=~/bin` puts `lanpad` somewhere else.
-- It downloads the [latest release](https://github.com/chrstphr84/LANning-Pad/releases/latest) and checks each file against the release's `SHA256SUMS`. If the app is running, it quits it, replaces it and reopens it.
+- It downloads the [latest release](https://github.com/chrstphr84/LANning-Pad/releases/latest) and checks each file against the release's `SHA256SUMS`, and stops if that file is missing. If the app is running, it quits it, replaces it and reopens it.
 - Installing in `/usr/local/bin` may ask for your administrator password.
 - The other devices need nothing: they open the pad in a browser.
 - On Windows, download `lanpad-windows-amd64.exe` from the latest release.
@@ -118,7 +118,9 @@ The current version is in `VERSION`, and changes are recorded in `CHANGELOG.md`.
 1. Move the `[Unreleased]` changelog entries under a new version heading and update the compare links at the bottom.
 2. Update `VERSION` to match.
 3. Commit, then tag and push: `git tag vX.Y.Z && git push origin main vX.Y.Z`.
-4. `make publish-release` creates the GitHub release that the app's **Check for Updates…** and `lanpad -update` install from.
+4. `make publish-release` creates the GitHub release that the app's **Check for Updates…** and `lanpad -update` install from. It signs `SHA256SUMS` with the release key in `~/.config/lanning-pad/release-signing.key`, and refuses an app that isn't signed with "LANning Pad Local Signing".
+
+Both keys stay on the release Mac; back them up. Installed copies only accept updates signed by them: the app checks a new version's code signature against its own, and `lanpad` checks `SHA256SUMS.sig` against the public key in `update.go` (`release/signsums -generate` makes a key, once). Lose either, and existing copies refuse new releases until they're reinstalled by hand.
 
 ## Build
 

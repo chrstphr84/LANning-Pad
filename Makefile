@@ -37,10 +37,12 @@ app:
 install-app: app
 	macos/install-app.sh
 
-# Everything a GitHub release carries, in dist/: the zipped app, lanpad for each platform, and SHA256SUMS for install.sh.
+# Everything a GitHub release carries, in dist/: the zipped app, lanpad for each platform, SHA256SUMS,
+# and SHA256SUMS.sig, signed with the release key in ~/.config/lanning-pad (see release/signsums).
 release-assets: all app
 	cd dist && rm -f LANning-Pad.zip && ditto -c -k --keepParent "LANning Pad.app" LANning-Pad.zip
 	cd dist && shasum -a 256 LANning-Pad.zip lanpad-macos lanpad-linux-amd64 lanpad-linux-arm64 lanpad-windows-amd64.exe > SHA256SUMS
+	go run ./release/signsums dist/SHA256SUMS
 
 # Creates the GitHub release for the current VERSION tag with the assets and changelog notes.
 publish-release: release-assets

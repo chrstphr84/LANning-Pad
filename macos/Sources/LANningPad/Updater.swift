@@ -86,11 +86,11 @@ final class Updater {
     private func offer(_ r: Release, version: String) {
         let a = NSAlert()
         a.messageText = "LANning Pad \(version) is available"
-        var info = "You have \(current)."
         // A short summary; the full notes can be long, and Release Notes opens them.
         let summary = ReleaseSummary.text(r.notes ?? "")
-        if !summary.isEmpty { info += " What's new:\n\n" + summary }
-        a.informativeText = info
+        a.informativeText = summary.isEmpty
+            ? "Install \(version) now? LANning Pad reopens when it's done."
+            : "What's new in \(version):\n\n" + summary
         a.addButton(withTitle: "Install and Relaunch")
         a.addButton(withTitle: "Later")
         a.addButton(withTitle: "Release Notes")
@@ -120,6 +120,7 @@ final class Updater {
             guard info?.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String == version else {
                 throw UpdateError("The download's version doesn't match release \(version).")
             }
+            try SignatureCheck.requireSameSigner(new)
             let dest = Bundle.main.bundleURL
             // Replacing the bundle under a running app is safe on macOS: the process keeps what it loaded.
             _ = try FileManager.default.replaceItemAt(dest, withItemAt: new)

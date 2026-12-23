@@ -5,6 +5,9 @@ set -eu
 cd "$(dirname "$0")/.."
 VERSION=$(tr -d '[:space:]' < VERSION)
 TAG="v$VERSION"
+# The app checks an update's code signature, so a release must come from the signing identity.
+codesign -dvv "dist/LANning Pad.app" 2>&1 | grep -q "Authority=LANning Pad Local Signing" ||
+	{ echo "dist/LANning Pad.app isn't signed with LANning Pad Local Signing; installed copies would refuse it." >&2; exit 1; }
 git ls-remote --exit-code --tags origin "refs/tags/$TAG" >/dev/null || { echo "Push $TAG first." >&2; exit 1; }
 
 NOTES=$(mktemp)
@@ -21,4 +24,5 @@ gh release create "$TAG" --title "LANning Pad $VERSION" --notes-file "$NOTES" --
 	dist/lanpad-linux-amd64 \
 	dist/lanpad-linux-arm64 \
 	dist/lanpad-windows-amd64.exe \
-	dist/SHA256SUMS
+	dist/SHA256SUMS \
+	dist/SHA256SUMS.sig

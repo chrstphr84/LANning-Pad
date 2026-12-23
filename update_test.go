@@ -3,7 +3,12 @@ package main
 import (
 	"bytes"
 	"context"
+	"crypto/ed25519"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -70,12 +75,57 @@ func fakeRelease(t *testing.T, tag, assetURL string, size int) *httptest.Server 
 	return srv
 }
 
+var testKeyPub, testKey, _ = ed25519.GenerateKey(nil)
+
+// signedRelease serves a release whose files (lanpad-linux-amd64, SHA256SUMS, SHA256SUMS.sig)
+// come from a TLS server; edit changes them before they're served.
+func signedRelease(t *testing.T, binary string, edit func(files map[string][]byte)) (api *httptest.Server, files *httptest.Server) {
+	t.Helper()
+	sum := sha256.Sum256([]byte(binary))
+	sums := fmt.Sprintf("%s  lanpad-macos\n%s  lanpad-linux-amd64\n", strings.Repeat("0", 64), hex.EncodeToString(sum[:]))
+	content := map[string][]byte{
+		"lanpad-linux-amd64": []byte(binary),
+		"SHA256SUMS":         []byte(sums),
+		"SHA256SUMS.sig":     []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(testKey, []byte(sums))) + "\n"),
+	}
+	if edit != nil {
+		edit(content)
+	}
+	files = httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, ok := content[strings.TrimPrefix(r.URL.Path, "/")]
+		if !ok {
+			http.NotFound(w, r)
+			return
+		}
+		w.Write(b)
+	}))
+	t.Cleanup(files.Close)
+	var assets []map[string]any
+	for name, b := range content {
+		assets = append(assets, map[string]any{"name": name, "browser_download_url": files.URL + "/" + name, "size": len(b)})
+	}
+	api = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		json.NewEncoder(w).Encode(map[string]any{"tag_name": "v0.10.0", "html_url": "https://github.com/x", "assets": assets})
+	}))
+	t.Cleanup(api.Close)
+	return api, files
+}
+
+func runSigned(t *testing.T, binary string, edit func(map[string][]byte)) (*updater, *bytes.Buffer, error) {
+	t.Helper()
+	api, files := signedRelease(t, binary, edit)
+	u, out := testUpdater(t, api.URL)
+	u.client = files.Client()
+	u.trusted = func(string) bool { return true } // the test server isn't a GitHub host
+	return u, out, u.run(context.Background(), false)
+}
+
 func testUpdater(t *testing.T, api string) (*updater, *bytes.Buffer) {
 	exe := filepath.Join(t.TempDir(), "lanpad")
 	os.WriteFile(exe, []byte("old binary"), 0o755)
 	var out bytes.Buffer
 	return &updater{api: api, client: http.DefaultClient, current: "0.9.0", exe: exe,
-		goos: "linux", goarch: "amd64", out: &out, trusted: trustedDownload}, &out
+		goos: "linux", goarch: "amd64", out: &out, trusted: trustedDownload, key: testKeyPub}, &out
 }
 
 func TestUpdateUpToDate(t *testing.T) {
@@ -104,10 +154,9 @@ func TestUpdateCheckOnlyLeavesBinary(t *testing.T) {
 }
 
 func TestUpdateRefusesUntrustedHost(t *testing.T) {
-	bin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("evil")) }))
-	defer bin.Close()
-	api := fakeRelease(t, "v0.10.0", bin.URL+"/lanpad-linux-amd64", 4)
+	api, files := signedRelease(t, "evil", nil)
 	u, _ := testUpdater(t, api.URL)
+	u.client = files.Client() // trusted stays the real check: the test server isn't GitHub
 	err := u.run(context.Background(), false)
 	if err == nil || !strings.Contains(err.Error(), "refusing") {
 		t.Fatalf("err = %v, want refusal", err)
@@ -118,13 +167,8 @@ func TestUpdateRefusesUntrustedHost(t *testing.T) {
 }
 
 func TestUpdateReplacesBinary(t *testing.T) {
-	bin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("new binary")) }))
-	defer bin.Close()
-	api := fakeRelease(t, "v0.10.0", bin.URL+"/lanpad-linux-amd64", len("new binary"))
-	u, out := testUpdater(t, api.URL)
-	u.client = bin.Client()
-	u.trusted = func(string) bool { return true } // the test server isn't a GitHub host
-	if err := u.run(context.Background(), false); err != nil {
+	u, out, err := runSigned(t, "new binary", nil)
+	if err != nil {
 		t.Fatal(err)
 	}
 	b, _ := os.ReadFile(u.exe)
@@ -143,14 +187,55 @@ func TestUpdateReplacesBinary(t *testing.T) {
 	}
 }
 
+func TestUpdateRefusesUnverifiedRelease(t *testing.T) {
+	_, otherKey, _ := ed25519.GenerateKey(nil)
+	cases := map[string]struct {
+		edit func(map[string][]byte)
+		want string
+	}{
+		"no signature": {func(f map[string][]byte) { delete(f, "SHA256SUMS.sig") }, "isn't signed"},
+		"no checksums": {func(f map[string][]byte) { delete(f, "SHA256SUMS") }, "isn't signed"},
+		"garbage sig":  {func(f map[string][]byte) { f["SHA256SUMS.sig"] = []byte("not base64!") }, "aren't signed"},
+		"other key": {func(f map[string][]byte) {
+			f["SHA256SUMS.sig"] = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(otherKey, f["SHA256SUMS"])))
+		}, "aren't signed"},
+		"sums edited after signing": {func(f map[string][]byte) {
+			f["SHA256SUMS"] = bytes.Replace(f["SHA256SUMS"], []byte("0000"), []byte("1111"), 1)
+		}, "aren't signed"},
+		"binary swapped": {func(f map[string][]byte) { f["lanpad-linux-amd64"] = []byte("evil binary") }, "doesn't match"},
+		"not listed": {func(f map[string][]byte) {
+			sums := []byte(strings.Repeat("0", 64) + "  lanpad-macos\n")
+			f["SHA256SUMS"] = sums
+			f["SHA256SUMS.sig"] = []byte(base64.StdEncoding.EncodeToString(ed25519.Sign(testKey, sums)))
+		}, "don't list"},
+	}
+	for name, c := range cases {
+		t.Run(name, func(t *testing.T) {
+			u, _, err := runSigned(t, "new binary", c.edit)
+			if err == nil || !strings.Contains(err.Error(), c.want) {
+				t.Fatalf("err = %v, want %q", err, c.want)
+			}
+			if b, _ := os.ReadFile(u.exe); string(b) != "old binary" {
+				t.Error("binary replaced by an unverified download")
+			}
+			leftovers, _ := filepath.Glob(filepath.Join(filepath.Dir(u.exe), ".lanpad-update-*"))
+			if len(leftovers) > 0 {
+				t.Errorf("temp files left: %v", leftovers)
+			}
+		})
+	}
+}
+
+func TestReleaseKeyIsValid(t *testing.T) {
+	if len(releaseKey) != ed25519.PublicKeySize {
+		t.Fatal("bad release key")
+	}
+}
+
 func TestUpdateRejectsShortDownload(t *testing.T) {
-	bin := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("partial")) }))
-	defer bin.Close()
-	api := fakeRelease(t, "v0.10.0", bin.URL+"/lanpad-linux-amd64", 1000)
-	u, _ := testUpdater(t, api.URL)
-	u.client = bin.Client()
-	u.trusted = func(string) bool { return true }
-	if err := u.run(context.Background(), false); err == nil || !strings.Contains(err.Error(), "cut short") {
+	u, _, err := runSigned(t, "new binary", func(f map[string][]byte) { f["lanpad-linux-amd64"] = []byte("new") })
+	// The size the API lists comes from the edited file, so this is caught by the checksum.
+	if err == nil || !strings.Contains(err.Error(), "doesn't match") {
 		t.Fatalf("err = %v", err)
 	}
 	if b, _ := os.ReadFile(u.exe); string(b) != "old binary" {

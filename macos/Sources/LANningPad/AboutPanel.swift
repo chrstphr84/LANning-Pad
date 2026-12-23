@@ -1,32 +1,30 @@
 import AppKit
 import SwiftUI
 
-/// A small floating About window: icon, version, a link to the project, and Close.
-/// Clicking anywhere else closes it, like a popover.
+/// A small About window: icon, version, a link to the project, and Close.
+/// It stays until closed. Opened from the menu bar while another app is in front, a panel that
+/// hid on deactivation or closed on losing key vanished before it was seen.
 @MainActor
-final class AboutPanel: NSObject, NSWindowDelegate {
+final class AboutPanel: NSObject {
     private var panel: NSPanel?
 
     func show() {
         if panel == nil {
-            let p = NSPanel(contentRect: .zero, styleMask: [.titled, .fullSizeContentView],
+            let p = NSPanel(contentRect: .zero, styleMask: [.titled, .closable, .fullSizeContentView],
                             backing: .buffered, defer: false)
             p.titlebarAppearsTransparent = true
             p.titleVisibility = .hidden
+            p.title = "About LANning Pad"
             p.isMovableByWindowBackground = true
-            p.level = .floating
+            p.hidesOnDeactivate = false
             p.isReleasedWhenClosed = false
-            p.delegate = self
             p.contentViewController = NSHostingController(rootView: AboutView { [weak self] in self?.panel?.close() })
             panel = p
+            p.center()
         }
         NSApp.activate()
-        panel!.center()
-        panel!.makeKeyAndOrderFront(nil)
-    }
-
-    func windowDidResignKey(_ notification: Notification) {
-        panel?.close()
+        panel!.orderFrontRegardless()
+        panel!.makeKey()
     }
 }
 
@@ -51,6 +49,7 @@ struct AboutView: View {
                 .keyboardShortcut(.defaultAction)
                 .padding(.top, 4)
         }
+        .onExitCommand(perform: close)
         .padding(.horizontal, 28)
         .padding(.top, 20)
         .padding(.bottom, 18)

@@ -4,6 +4,16 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.21.0] - 2026-12-22
+
+### Security
+- **Updates are checked before they're installed.** The app installs a new version only if it's signed by the same certificate as the running copy and hasn't been changed since. `lanpad -update` installs only if the release's `SHA256SUMS` carries a valid signature from the release key built into `lanpad`, and the download matches it. A release without those files is refused. The check starts with the update after this one, since the version doing the updating is the one that checks.
+- The install script stops when a release has no `SHA256SUMS`, instead of installing unchecked.
+
+### Fixed
+- **About LANning Pad** in the menu bar menu now shows the About window. Opened while another app was in front, it closed or hid before it could be seen. It now stays until you close it.
+- The update prompt no longer opens with the version you have; it names the new version and what's new in it.
+
 ## [0.20.0] - 2026-12-22
 
 ### Added
@@ -238,7 +248,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.20.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.21.0...HEAD
+[0.21.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.20.0...v0.21.0
 [0.20.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.17.0...v0.18.0
