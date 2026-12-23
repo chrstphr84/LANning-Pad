@@ -43,6 +43,9 @@ type fileStore struct {
 	maxTotal int64
 	keep     time.Duration // 0 = until removed
 	now      func() time.Time
+	// uploadIdle drops an upload that sends nothing for this long (0 = never), so a
+	// stalled sender can't hold reserved space forever.
+	uploadIdle time.Duration
 }
 
 var idPattern = regexp.MustCompile(`^[0-9a-f]{32}$`)
@@ -279,7 +282,11 @@ func (s *fileStore) handleUpload(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	// Read one byte past the declared size so a body that lies about its length is caught.
-	n, copyErr := io.Copy(f, io.LimitReader(r.Body, size+1))
+	var body io.Reader = r.Body
+	if s.uploadIdle > 0 {
+		body = &idleReader{r: r.Body, rc: http.NewResponseController(w), idle: s.uploadIdle}
+	}
+	n, copyErr := io.Copy(f, io.LimitReader(body, size+1))
 	closeErr := f.Close()
 	if copyErr != nil || closeErr != nil || n != size {
 		os.Remove(part)
@@ -304,6 +311,21 @@ func (s *fileStore) handleUpload(w http.ResponseWriter, r *http.Request) {
 	s.touchLocked()
 	s.mu.Unlock()
 	writeJSON(w, http.StatusCreated, sf)
+}
+
+// idleReader moves the connection's read deadline forward before every read, so only
+// silence ends an upload; a slow sender that keeps sending is never cut off.
+type idleReader struct {
+	r    io.Reader
+	rc   *http.ResponseController
+	idle time.Duration
+}
+
+func (i *idleReader) Read(p []byte) (int, error) {
+	if err := i.rc.SetReadDeadline(time.Now().Add(i.idle)); err != nil && !errors.Is(err, http.ErrNotSupported) {
+		return 0, err
+	}
+	return i.r.Read(p)
 }
 
 func (s *fileStore) find(id string) (sharedFile, bool) {

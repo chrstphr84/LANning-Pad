@@ -19,6 +19,7 @@ struct SettingsView: View {
     @State private var allowedHosts: String
     @State private var idleTimeout: Int
     @State private var maxDuration: Int
+    @State private var uploadTimeout: Int
     @State private var historyOn: Bool
     @State private var historyLines: Int
     @State private var loginOn = LoginItem.isEnabled
@@ -39,12 +40,14 @@ struct SettingsView: View {
         _allowedHosts = State(initialValue: settings.allowedHosts)
         _idleTimeout = State(initialValue: settings.idleTimeoutMinutes)
         _maxDuration = State(initialValue: settings.maxDurationMinutes)
+        _uploadTimeout = State(initialValue: settings.uploadTimeoutSeconds)
         _historyOn = State(initialValue: settings.historyLines > 0)
         _historyLines = State(initialValue: settings.historyLines > 0 ? settings.historyLines : 1000)
     }
 
     private static let idleChoices = [0, 5, 15, 30, 60, 120]
     private static let durationChoices = [0, 30, 60, 120, 240, 480]
+    private static let uploadTimeoutChoices = [0, 30, 60, 120, 300]
     private static let triesChoices = [0, 3, 5, 10, 20]
     private static let historyChoices = [100, 500, 1000, 5000, 10000]
     private var historyValue: Int { historyOn ? historyLines : 0 }
@@ -58,6 +61,7 @@ struct SettingsView: View {
             || browseHidden != settings.browseHidden
             || AppSettings.hostEntries(allowedHosts) != settings.allowedHostList
             || idleTimeout != settings.idleTimeoutMinutes || maxDuration != settings.maxDurationMinutes
+            || uploadTimeout != settings.uploadTimeoutSeconds
             || historyValue != settings.historyLines
     }
     private var problem: String? {
@@ -161,6 +165,20 @@ struct SettingsView: View {
                 Text("Stop Sharing Automatically")
             } footer: {
                 Text("Activity means editing, sharing or downloading a file, or browsing; an open pad that nobody uses doesn't count. Stopping disconnects every device. Start sharing again from the menu or the pad window.")
+                    .foregroundStyle(.secondary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .multilineTextAlignment(.leading)
+            }
+            Section {
+                Picker("Drop an upload that stalls for", selection: $uploadTimeout) {
+                    ForEach(Self.uploadTimeoutChoices + (Self.uploadTimeoutChoices.contains(uploadTimeout) ? [] : [uploadTimeout]), id: \.self) {
+                        Text($0 == 0 ? "Never" : ServerController.seconds($0)).tag($0)
+                    }
+                }
+            } header: {
+                Text("Uploads")
+            } footer: {
+                Text("While a file is uploading, LANning Pad sets aside room for all of it. If the sender stops sending but keeps the connection open, for example a phone that suspends the browser mid-upload or someone holding uploads open on purpose, that room stays taken until sharing stops. With a limit, an upload that sends nothing for that long is dropped, its partial file is deleted, and the room is freed. Slow uploads that keep sending are never cut off; the sender sees the upload fail and can retry. From the command line: lanpad -upload-timeout 1m.")
                     .foregroundStyle(.secondary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .multilineTextAlignment(.leading)
@@ -271,6 +289,7 @@ struct SettingsView: View {
         settings.allowedHosts = AppSettings.hostEntries(allowedHosts).joined(separator: ", ")
         settings.idleTimeoutMinutes = idleTimeout
         settings.maxDurationMinutes = maxDuration
+        settings.uploadTimeoutSeconds = uploadTimeout
         settings.historyLines = historyValue
         model.applyServerSettings()
     }

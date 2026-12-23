@@ -41,6 +41,7 @@ lanpad -password 'correct horse'
 LANPAD_PASSWORD='correct horse' lanpad
 lanpad -version
 lanpad -keep-files 0   # keep shared files until removed (default: 24h)
+lanpad -upload-timeout 1m # drop an upload that sends nothing for a minute
 lanpad -browse ~/Builds # also share this folder read-only at /browse/
 lanpad -idle-timeout 30m # stop after 30 minutes with nothing edited, shared or downloaded
 lanpad -max-duration 4h  # stop 4 hours after starting
@@ -58,7 +59,7 @@ On first launch, macOS asks whether to allow incoming connections. Click **Allow
 Drag files onto the pad, or use **Add files…** (the way to do it on a phone). They appear under **Shared files** on every device once fully uploaded, with **Download** and **Remove**. Removing a file removes it for everyone, so it asks for a second click. With two or more files, **Remove All** clears the list, and **Select** adds checkboxes so you can tick several and remove them together. Each still asks for a second click. Dragging text still drops it into the pad as text.
 
 - Files are stored in `~/.lanpad-files` (`-files-dir`), separate from the pad text and from your own folders. They're saved under random names. The original name is only shown and used for downloads, so a file's name can't write anywhere else on the host.
-- Limits: 1 GB per file (`-max-file-mb`) and 4 GB in total (`-max-total-mb`). Files are removed after 24 hours (`-keep-files`, `0` keeps them until removed). Interrupted uploads are deleted.
+- Limits: 1 GB per file (`-max-file-mb`) and 4 GB in total (`-max-total-mb`). Files are removed after 24 hours (`-keep-files`, `0` keeps them until removed). Interrupted uploads are deleted. To also drop uploads that stall with the connection open, use `-upload-timeout 1m` (or **Settings › Sharing › Uploads** in the app).
 - Folders can't be shared directly. Zip them first.
 - Shared files use the same password as the pad. Like the text, they travel unencrypted over plain HTTP, so share only what's fine on your network.
 

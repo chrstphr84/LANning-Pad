@@ -4,6 +4,11 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 
 ## [Unreleased]
 
+## [0.20.0] - 2026-12-22
+
+### Added
+- **Optional timeout for stalled uploads.** With `-upload-timeout 1m`, or **Settings › Sharing › Uploads › Drop an upload that stalls for**, an upload that sends nothing for that long is dropped, its partial file is deleted, and the room it held is freed. Before, a sender that stopped sending but kept the connection open held that room until sharing stopped. Only silence counts: a slow upload that keeps sending is never dropped. Off by default.
+
 ## [0.19.0] - 2026-12-18
 
 ### Added
@@ -233,7 +238,8 @@ All notable changes to LANning Pad are recorded here. The format follows [Keep a
 - Single self-contained binary with the page embedded; `make` targets for macOS (universal), Linux and Windows.
 - Text saved to `~/.lanpad.txt` (write-then-rename, mode 0600); `-port`, `-bind`, `-file` and `-version` flags.
 
-[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.19.0...HEAD
+[Unreleased]: https://github.com/chrstphr84/LANning-Pad/compare/v0.20.0...HEAD
+[0.20.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.19.0...v0.20.0
 [0.19.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.18.0...v0.19.0
 [0.18.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.17.0...v0.18.0
 [0.17.0]: https://github.com/chrstphr84/LANning-Pad/compare/v0.16.0...v0.17.0

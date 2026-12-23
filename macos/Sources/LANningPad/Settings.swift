@@ -20,6 +20,8 @@ final class AppSettings {
     var browseHidden: Bool { didSet { d.set(browseHidden, forKey: "browseHidden") } }
     /// Minutes with nothing edited, shared or downloaded before sharing stops (0 = never).
     var idleTimeoutMinutes: Int { didSet { d.set(idleTimeoutMinutes, forKey: "idleTimeoutMinutes") } }
+    /// Seconds an upload may send nothing before it's dropped (lanpad -upload-timeout; 0 = never).
+    var uploadTimeoutSeconds: Int { didSet { d.set(uploadTimeoutSeconds, forKey: "uploadTimeoutSeconds") } }
     /// Minutes after starting before sharing stops (0 = never).
     var maxDurationMinutes: Int { didSet { d.set(maxDurationMinutes, forKey: "maxDurationMinutes") } }
     /// Extra names the server answers to (lanpad -allow-host), separated by commas or spaces.
@@ -94,6 +96,7 @@ final class AppSettings {
             "browseHidden": false,
             "idleTimeoutMinutes": 0,
             "maxDurationMinutes": 0,
+            "uploadTimeoutSeconds": 0,
             "allowedHosts": "",
             "showDevices": true,
             "historyLines": 1000,
@@ -123,6 +126,7 @@ final class AppSettings {
         preferredInterface = d.string(forKey: "preferredInterface")
         idleTimeoutMinutes = d.integer(forKey: "idleTimeoutMinutes")
         maxDurationMinutes = d.integer(forKey: "maxDurationMinutes")
+        uploadTimeoutSeconds = d.integer(forKey: "uploadTimeoutSeconds")
         allowedHosts = d.string(forKey: "allowedHosts") ?? ""
         showDevices = d.bool(forKey: "showDevices")
         historyLines = d.integer(forKey: "historyLines")

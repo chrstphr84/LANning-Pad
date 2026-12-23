@@ -284,3 +284,80 @@ func TestCleanNameStripsInvisibleFormatting(t *testing.T) {
 		t.Fatalf("cleanName = %q", got)
 	}
 }
+
+func waitReleased(t *testing.T, fs *fileStore, within time.Duration) bool {
+	t.Helper()
+	deadline := time.Now().Add(within)
+	for time.Now().Before(deadline) {
+		fs.mu.Lock()
+		reserved := fs.reserved
+		fs.mu.Unlock()
+		if reserved == 0 {
+			return true
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	return false
+}
+
+func TestStalledUploadTimesOut(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "files")
+	srv, fs := newFileServer(t, dir, 1000, 1000, "")
+	fs.uploadIdle = 200 * time.Millisecond
+	conn, err := net.Dial("tcp", strings.TrimPrefix(srv.URL, "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close() // stays open: the sender just stops sending
+	fmt.Fprintf(conn, "POST /files?name=stall.bin HTTP/1.1\r\nHost: x\r\nContent-Length: 1000\r\n\r\n%s", strings.Repeat("x", 100))
+	for start := time.Now(); ; time.Sleep(5 * time.Millisecond) {
+		fs.mu.Lock()
+		held := fs.reserved
+		fs.mu.Unlock()
+		if held == 1000 {
+			break
+		}
+		if time.Since(start) > time.Second {
+			t.Fatal("upload never started")
+		}
+	}
+
+	if !waitReleased(t, fs, 2*time.Second) {
+		t.Fatal("stalled upload still holds its space")
+	}
+	if got := dirNames(t, dir); len(got) != 1 {
+		t.Fatalf("partial upload left behind: %v", got)
+	}
+	if code, _, _ := upload(t, srv.URL, "full", strings.Repeat("x", 1000)); code != http.StatusCreated {
+		t.Fatalf("space not released: %d", code)
+	}
+}
+
+func TestSlowSteadyUploadIsNotCutOff(t *testing.T) {
+	srv, fs := newFileServer(t, filepath.Join(t.TempDir(), "files"), 1000, 1000, "")
+	fs.uploadIdle = 150 * time.Millisecond
+	pr, pw := io.Pipe()
+	go func() {
+		// 10 chunks 50ms apart: 500ms in all, well past the timeout, never idle for long.
+		for range 10 {
+			pw.Write([]byte(strings.Repeat("x", 10)))
+			time.Sleep(50 * time.Millisecond)
+		}
+		pw.Close()
+	}()
+	req, _ := http.NewRequest("POST", srv.URL+"/files?name=slow.bin", pr)
+	req.ContentLength = 100
+	res, err := http.DefaultClient.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res.Body.Close()
+	if res.StatusCode != http.StatusCreated {
+		t.Fatalf("slow upload: %d", res.StatusCode)
+	}
+	// The deadline must not carry over to the next request on the same connection.
+	time.Sleep(200 * time.Millisecond)
+	if l := listFiles(t, srv.URL); len(l.Files) != 1 {
+		t.Fatalf("after slow upload: %+v", l)
+	}
+}

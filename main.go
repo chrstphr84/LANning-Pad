@@ -74,6 +74,7 @@ Examples:
   lanpad -max-password-tries 5            lock out a device after 5 wrong passwords
   lanpad -allow-host mymac.tail1234.ts.net
                                           also answer to a Tailscale (or other) name
+  lanpad -upload-timeout 1m               drop an upload that sends nothing for a minute
   lanpad -browse ~/Builds                 also list ~/Builds read-only at /browse/
   lanpad -history-lines 5000              keep a longer history of earlier pad text
   lanpad -idle-timeout 30m -max-duration 4h
@@ -104,6 +105,8 @@ func main() {
 	filesDir := flag.String("files-dir", filepath.Join(home, ".lanpad-files"), "folder shared files are staged in")
 	maxFileMB := flag.Int64("max-file-mb", 1024, "largest file that can be shared, in MB")
 	maxTotalMB := flag.Int64("max-total-mb", 4096, "total size of all shared files, in MB")
+	uploadTimeout := flag.Duration("upload-timeout", 0,
+		"drop an upload that sends nothing for this long and free the space it held, e.g. 1m (0 = never)")
 	keepFiles := flag.Duration("keep-files", 24*time.Hour, "remove shared files after this long (0 = keep until removed)")
 	browseDir := flag.String("browse", "", "share this folder read-only on a Browse page (empty = off)")
 	browseHidden := flag.Bool("browse-hidden", false, "include hidden files (names starting with .) on the Browse page")
@@ -186,6 +189,7 @@ func main() {
 	if err != nil {
 		log.Fatalf("files folder %s: %v", *filesDir, err)
 	}
+	fs.uploadIdle = max(*uploadTimeout, 0)
 	go func() {
 		for range time.Tick(time.Minute) {
 			fs.expire()
